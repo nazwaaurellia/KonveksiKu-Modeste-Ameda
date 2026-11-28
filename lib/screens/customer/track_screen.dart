@@ -21,10 +21,10 @@ class _TrackScreenState extends State<TrackScreen> {
         child: GestureDetector(
           onTap: onTap,
           child: Container(
-            height: 44,
+            height: 48,
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: on ? Colors.white : Colors.transparent, borderRadius: BorderRadius.circular(22)),
-            child: Text(label, style: t(14, color: on ? C.ink : C.muted, w: FontWeight.w800)),
+            decoration: BoxDecoration(color: on ? Colors.white : Colors.transparent, borderRadius: BorderRadius.circular(24)),
+            child: Text(label, style: t(13.5, color: on ? C.ink : C.muted, w: FontWeight.w700)),
           ),
         ),
       );
@@ -114,14 +114,15 @@ class _TrackScreenState extends State<TrackScreen> {
       }
       return Screen(title: 'Lacak pesanan', back: true, children: [
         Container(
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(color: C.sand, borderRadius: BorderRadius.circular(26)),
+          margin: const EdgeInsets.symmetric(horizontal: 6),
+          padding: const EdgeInsets.all(5),
+          decoration: BoxDecoration(color: C.sand, borderRadius: BorderRadius.circular(30)),
           child: Row(children: [
             _seg('Berjalan · ${run.length}', running, () => setState(() => running = true)),
             _seg('Selesai', !running, () => setState(() => running = false)),
           ]),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 22),
         if (list.isEmpty) Padding(padding: const EdgeInsets.only(top: 30), child: Center(child: Text('Belum ada pesanan di sini.', style: t(13, color: C.muted)))),
         for (final o in list) _card(o),
       ]);

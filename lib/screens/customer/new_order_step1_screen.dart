@@ -140,7 +140,16 @@ class _NewOrderStep1ScreenState extends State<NewOrderStep1Screen> {
         const Label('Bahan'),
         PillField(c.searchHint, ctrl: q, search: true, onChanged: (_) => setState(() {})),
         const SizedBox(height: 14),
-        if (d.fabric.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 4), child: Text('Dipilih: ${d.fabric}', style: t(12.5, color: C.brown, w: FontWeight.w800))),
+        if (d.fabric.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Text(
+              d.ownMaterial
+                  ? 'Bahan sendiri · harga bahan Rp 0'
+                  : 'Dipilih: ${d.fabric} · ${rp(kPrices.fabric(d.fabric))} / meter${kPrices.fabricPerM.containsKey(d.fabric) ? '' : ' (perkiraan, dikonfirmasi admin)'}',
+              style: t(12.5, color: C.brown, w: FontWeight.w800),
+            ),
+          ),
         Sub(pop),
         if (query.isNotEmpty && !pool.any((f) => f.toLowerCase() == query)) ...[
           if (shown.isEmpty) const Sub('Bahan tidak ada di daftar. Kamu bisa memakai nama bahan sendiri:'),

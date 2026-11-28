@@ -14,10 +14,18 @@ const kBordirAll = {'2 cm': 3000, '3 cm': 4000, '4 cm': 4500, '5 cm': 5000, '6 c
 class PriceBook {
   final Map<String, int> fabricPerM = {
     'Polyester': 25000, 'Katun': 30000, 'Drill': 28000, 'CVC': 32000, 'Toyobo': 30000, 'Fleece': 45000, 'Denim': 55000,
-    'Baby terry': 38000, 'Lacoste': 42000, 'Rayon': 30000, 'Satin': 35000, 'Voal': 35000, 'Paris': 38000, 'Sifon': 32000,
-    'Jersey': 34000, 'Wolfis': 30000, 'Ceruty': 40000, 'Canvas': 40000, 'Rafael': 30000, 'Taslan': 28000, 'Jaring': 22000,
-    'Microfiber': 30000, 'Rajut': 35000, 'Wol': 50000, 'Bambu': 40000, 'Katun + spandex': 36000, 'Nilon': 30000,
+    'Baby terry': 38000, 'Lacoste': 42000, 'Rayon': 30000, 'Satin': 35000, 'Cotton combed': 45000, 'Linen': 60000,
+    'Flanel': 38000, 'Kanvas': 35000, 'Canvas': 40000, 'Beludru': 55000, 'Oxford': 40000, 'Twill': 38000, 'Spandek': 30000,
+    'Voal': 35000, 'Paris': 38000, 'Sifon': 32000, 'Jersey': 34000, 'Wolfis': 30000, 'Ceruty': 40000, 'Crinkle': 33000,
+    'Premium silk': 65000, 'Bubble pop': 38000, 'Rafael': 30000, 'Taslan': 28000, 'Jaring': 22000, 'Corduroy': 52000,
+    'Nilon': 30000, 'Wol': 50000, 'Bambu': 40000, 'Terry (handuk)': 40000, 'Akrilik': 35000, 'Katun + spandex': 36000,
+    'Microfiber': 30000, 'Rajut': 35000, 'Jacquard': 60000, 'Sutra imitasi': 48000, 'Tetoron': 27000, 'Marcopolo': 30000,
+    'Dobby': 38000, 'Hyget': 34000, 'Scuba': 40000, 'Katun poplin': 32000, 'Katun jepang': 55000, 'Batik cap': 45000,
+    'Batik printing': 40000, 'Cotton carded': 38000, 'Bahan kaos 30s': 42000, 'Poplin': 30000, 'Kain tenun': 70000,
+    'Jeans': 55000, 'Kain parasut': 30000,
   };
+  /// Bahan yang tidak ada di daftar memakai harga perkiraan ini sampai admin menetapkan harganya.
+  static const int defaultFabric = 30000;
   final Map<String, double> meters = {
     'Seragam': 2.0, 'Kemeja': 1.5, 'Kaos': 1.2, 'Jaket': 2.5, 'Rompi': 1.2, 'Batik': 2.0,
     'Topi': 0.4, 'Dasi': 0.5, 'Hijab': 1.2, 'Kaos Kaki': 0.3, 'Tas': 0.8,
@@ -27,7 +35,7 @@ class PriceBook {
     'Topi': 20000, 'Dasi': 15000, 'Hijab': 15000, 'Kaos Kaki': 8000, 'Tas': 30000,
   };
   final Map<String, int> bordir = {...kBordirAll};
-  int fabric(String f) => fabricPerM[f] ?? 30000;
+  int fabric(String f) => fabricPerM[f] ?? defaultFabric;
 }
 
 final kPrices = PriceBook();

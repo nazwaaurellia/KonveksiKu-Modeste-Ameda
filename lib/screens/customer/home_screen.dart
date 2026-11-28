@@ -5,6 +5,7 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import 'new_order_step1_screen.dart';
 import 'services.dart';
+import 'shop_screen.dart';
 import 'track_screen.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -51,6 +52,8 @@ class HomeScreen extends StatelessWidget {
               Btn('Lacak pesanan', () => go(context, const TrackScreen(back: true)), icon: Icons.chevron_right, wide: true),
             ]),
           ),
+          const SizedBox(height: 14),
+          const ShopCard(),
           const Label('Pilih layanan'),
           // Dua kartu per baris; tinggi kartu disamakan.
           for (var i = 0; i < kPesanServices.length; i += 2)
