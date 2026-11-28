@@ -13,20 +13,19 @@ class ShopCard extends StatelessWidget {
       onTap: () => go(context, const ShopScreen()),
       child: Container(
         width: double.infinity,
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.fromLTRB(16, 16, 12, 16),
         decoration: BoxDecoration(
           color: const Color(0xFFFFFDF6),
           borderRadius: BorderRadius.circular(22),
           border: Border.all(color: C.ink.withOpacity(.07)),
         ),
         child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-          const _RoundIcon(Icons.location_on_outlined, 48),
-          const SizedBox(width: 14),
+          const _RoundIcon(Icons.location_on_outlined, 44),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Flexible(child: Text(kShopName, style: t(15.5, w: FontWeight.w800), maxLines: 1, overflow: TextOverflow.ellipsis)),
-                const SizedBox(width: 8),
+              Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                Text(kShopName, style: t(15.5, w: FontWeight.w800)),
                 Tag(open ? 'Buka' : 'Tutup', open ? C.green : C.gold),
               ]),
               const SizedBox(height: 4),
@@ -55,7 +54,7 @@ class _RoundIcon extends StatelessWidget {
       );
 }
 
-/// Peta sederhana (gambar), ketuk untuk membuka Google Maps.
+/// Gambar peta toko, ketuk untuk membuka Google Maps.
 class _MapPreview extends StatelessWidget {
   final VoidCallback onTap;
   const _MapPreview(this.onTap);
@@ -64,29 +63,25 @@ class _MapPreview extends StatelessWidget {
         onTap: onTap,
         child: ClipRRect(
           borderRadius: BorderRadius.circular(20),
-          child: SizedBox(
-            height: 190,
-            width: double.infinity,
-            child: Stack(children: [
-              Positioned.fill(child: CustomPaint(painter: _MapPainter())),
-              Center(
-                child: Container(
-                  width: 44,
-                  height: 44,
-                  decoration: const BoxDecoration(color: C.brown, shape: BoxShape.circle),
-                  child: const Icon(Icons.location_on_outlined, color: Colors.white, size: 24),
+          child: AspectRatio(
+            aspectRatio: 763 / 409,
+            child: Image.asset(
+              'assets/images/peta_toko.png',
+              fit: BoxFit.cover,
+              width: double.infinity,
+              filterQuality: FilterQuality.medium,
+              errorBuilder: (_, __, ___) => Stack(children: [
+                Positioned.fill(child: CustomPaint(painter: _MapPainter())),
+                Center(
+                  child: Container(
+                    width: 44,
+                    height: 44,
+                    decoration: const BoxDecoration(color: C.brown, shape: BoxShape.circle),
+                    child: const Icon(Icons.location_on_outlined, color: Colors.white, size: 24),
+                  ),
                 ),
-              ),
-              Positioned(
-                left: 12,
-                bottom: 12,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
-                  child: Text(kShopStreet, style: t(11.5, w: FontWeight.w700)),
-                ),
-              ),
-            ]),
+              ]),
+            ),
           ),
         ),
       );

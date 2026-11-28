@@ -27,6 +27,8 @@ class HomeScreen extends StatelessWidget {
           const SizedBox(height: 2),
           Text('Mau pesan apa hari ini?', style: h(26)),
           const SizedBox(height: 18),
+          const ShopCard(),
+          const SizedBox(height: 14),
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(20),
@@ -52,8 +54,6 @@ class HomeScreen extends StatelessWidget {
               Btn('Lacak pesanan', () => go(context, const TrackScreen(back: true)), icon: Icons.chevron_right, wide: true),
             ]),
           ),
-          const SizedBox(height: 14),
-          const ShopCard(),
           const Label('Pilih layanan'),
           // Dua kartu per baris; tinggi kartu disamakan.
           for (var i = 0; i < kPesanServices.length; i += 2)

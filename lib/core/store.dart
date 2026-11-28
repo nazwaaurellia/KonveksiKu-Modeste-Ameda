@@ -256,6 +256,32 @@ class OrderDraft {
 }
 
 /// Data bersama untuk pelanggan dan admin (disimpan di memori, tanpa backend).
+enum NKind { ready, photo, chat, stage, dp, warn }
+
+/// Satu notifikasi untuk pelanggan.
+class Notif {
+  final String title, body;
+  final DateTime at;
+  final NKind kind;
+  final String? orderId;
+  bool read;
+  Notif(this.title, this.body, this.at, this.kind, {this.orderId, this.read = false});
+}
+
+List<Notif> _seedNotifs() {
+  final n = DateTime.now();
+  DateTime at(int daysAgo, int h, int m) => DateTime(n.year, n.month, n.day, h, m).subtract(Duration(days: daysAgo));
+  return [
+    Notif('Pesanan siap diambil', 'Tas seminar (#BK-0138) sudah selesai. Silakan ambil di toko.', at(0, 9, 20), NKind.ready, orderId: 'BK-0138'),
+    Notif('Foto progress baru', 'Operator Dani mengirim 3 foto untuk Seragam PKK.', at(0, 8, 45), NKind.photo, orderId: 'BK-0142'),
+    Notif('Balasan dari admin', 'Halo! Bordirnya sedang berjalan, estimasi selesai 18 Nov.', at(0, 8, 40), NKind.chat, orderId: 'BK-0142'),
+    Notif('Tahap berganti: Dibordir', 'Seragam PKK (#BK-0142) sekarang dalam tahap Dibordir.', at(1, 15, 10), NKind.stage, orderId: 'BK-0142', read: true),
+    Notif('DP terverifikasi', 'Topi komunitas (#BK-0141) mulai diproses.', at(7, 10, 0), NKind.dp, orderId: 'BK-0141', read: true),
+    Notif('Bukti transfer kurang jelas', 'Topi komunitas (#BK-0141): foto bukti buram, silakan kirim ulang.', at(8, 14, 30), NKind.warn, orderId: 'BK-0141', read: true),
+    Notif('DP terverifikasi', 'Pembayaran DP Rp 192.000 untuk Seragam PKK sudah diterima.', at(18, 11, 0), NKind.dp, orderId: 'BK-0142', read: true),
+  ];
+}
+
 class AppStore extends ChangeNotifier {
   AppStore._();
   static final AppStore I = AppStore._();
@@ -264,6 +290,25 @@ class AppStore extends ChangeNotifier {
   bool isAdmin = false;
   OrderDraft draft = OrderDraft();
   int _next = 143;
+  final List<Notif> notifs = _seedNotifs();
+  int get unreadCount => notifs.where((x) => !x.read).length;
+
+  void _note(Order o, NKind k, String title, String body) {
+    if (o.customer != userName) return;
+    notifs.insert(0, Notif(title, body, DateTime.now(), k, orderId: o.id));
+  }
+
+  void markRead(Notif n) {
+    n.read = true;
+    notifyListeners();
+  }
+
+  void markAllRead() {
+    for (final n in notifs) {
+      n.read = true;
+    }
+    notifyListeners();
+  }
   final Map<String, String> _users = {};
 
   final List<Order> orders = [
@@ -375,12 +420,15 @@ class AppStore extends ChangeNotifier {
     );
     orders.insert(0, o);
     draft = OrderDraft();
+    _note(o, NKind.dp, proof ? 'Bukti pembayaran terkirim' : 'Pesanan disimpan',
+        proof ? '${o.title} (#${o.id}): admin akan memverifikasi maksimal 1 jam.' : '${o.title} (#${o.id}) menunggu DP. Bayar kapan saja untuk memulai produksi.');
     notifyListeners();
     return o;
   }
 
   void sendProof(Order o) {
     o.status = St.menungguVerifikasi;
+    _note(o, NKind.dp, 'Bukti pembayaran terkirim', '${o.title} (#${o.id}): admin akan memverifikasi maksimal 1 jam.');
     notifyListeners();
   }
 
@@ -389,6 +437,7 @@ class AppStore extends ChangeNotifier {
     o.dpPaid = o.dp;
     o.paidWeek = 4;
     o.status = St.menungguDesain;
+    _note(o, NKind.dp, 'DP terverifikasi', '${o.title} (#${o.id}) mulai diproses.');
     notifyListeners();
   }
 
@@ -398,11 +447,13 @@ class AppStore extends ChangeNotifier {
     o.prodStage = 0;
     o.status = St.dibordir;
     _use('Emas');
+    _note(o, NKind.stage, 'Tahap berganti: ${o.prodSteps[0]}', '${o.title} (#${o.id}) sekarang dalam tahap ${o.prodSteps[0]}.');
     notifyListeners();
   }
 
   void requestRevision(Order o) {
     o.revisi = true;
+    _note(o, NKind.warn, 'Desain perlu revisi', '${o.title} (#${o.id}): admin meminta revisi desain.');
     notifyListeners();
   }
 
@@ -410,6 +461,7 @@ class AppStore extends ChangeNotifier {
   void advanceStage(Order o) {
     if (o.prodStage < o.prodSteps.length - 1) {
       o.prodStage++;
+      _note(o, NKind.stage, 'Tahap berganti: ${o.prodSteps[o.prodStage]}', '${o.title} (#${o.id}) sekarang dalam tahap ${o.prodSteps[o.prodStage]}.');
       notifyListeners();
     } else {
       markDone(o);
@@ -418,6 +470,7 @@ class AppStore extends ChangeNotifier {
 
   void markDone(Order o) {
     o.status = St.selesai;
+    _note(o, NKind.ready, 'Pesanan siap diambil', '${o.title} (#${o.id}) sudah selesai. Silakan ambil di toko.');
     notifyListeners();
   }
 

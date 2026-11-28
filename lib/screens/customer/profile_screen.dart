@@ -7,12 +7,13 @@ import '../auth/login_screen.dart';
 import 'chat_screen.dart';
 import 'edit_profile_screen.dart';
 import 'history_screen.dart';
+import 'notification_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
   /// Satu menu: kartu terpisah dengan ikon bulat, teks, dan jarak yang lega.
-  Widget _tile(Widget icon, String title, String sub, VoidCallback onTap) => Padding(
+  Widget _tile(Widget icon, String title, String sub, VoidCallback onTap, {int badge = 0}) => Padding(
         padding: const EdgeInsets.fromLTRB(6, 0, 6, 14),
         child: Material(
           color: Colors.white,
@@ -41,6 +42,13 @@ class ProfileScreen extends StatelessWidget {
                     Text(sub, style: t(12, color: C.muted)),
                   ]),
                 ),
+                if (badge > 0)
+                  Container(
+                    margin: const EdgeInsets.only(right: 8),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(color: const Color(0xFFF1DFB5), borderRadius: BorderRadius.circular(10)),
+                    child: Text('$badge', style: t(11, color: C.brown, w: FontWeight.w800)),
+                  ),
                 const Icon(Icons.chevron_right, color: C.muted, size: 22),
               ]),
             ),
@@ -73,6 +81,8 @@ class ProfileScreen extends StatelessWidget {
           ]),
         ),
         const Label('Pesanan'),
+        _tile(const Icon(Icons.notifications_none, size: 21, color: C.brown), 'Notifikasi', 'Update pesanan dan pesan admin',
+            () => go(context, const NotificationScreen()), badge: s.unreadCount),
         _tile(const Icon(Icons.history, size: 20, color: C.brown), 'Riwayat pesanan', 'Pesanan yang sudah selesai',
             () => go(context, const HistoryScreen())),
         const Label('Bantuan'),
