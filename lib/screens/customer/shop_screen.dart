@@ -7,7 +7,7 @@ import '../../core/widgets.dart';
 class ShopCard extends StatelessWidget {
   const ShopCard({super.key});
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Live((context, _) {
     final open = shopOpenNow();
     return GestureDetector(
       onTap: () => go(context, const ShopScreen()),
@@ -26,19 +26,19 @@ class ShopCard extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
                 Text(kShopName, style: t(15.5, w: FontWeight.w800)),
-                Tag(open ? 'Buka' : 'Tutup', open ? C.green : C.gold),
+                Tag(shopStatusLabel(), open ? C.green : C.gold),
               ]),
               const SizedBox(height: 4),
               Text(kShopAddress, style: t(12.5).copyWith(height: 1.4)),
               const SizedBox(height: 4),
-              Text('Setiap hari, $kShopHours', style: t(12, color: C.muted)),
+              Text(shopHoursLine(), style: t(12, color: C.muted)),
             ]),
           ),
           const Icon(Icons.chevron_right, color: C.muted),
         ]),
       ),
     );
-  }
+  });
 }
 
 class _RoundIcon extends StatelessWidget {
@@ -124,7 +124,7 @@ class ShopScreen extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Live((context, _) {
     final open = shopOpenNow();
     return Screen(title: 'Alamat dan jam buka', back: true, children: [
       _MapPreview(() => _maps(context)),
@@ -183,16 +183,16 @@ class ShopScreen extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('Jam buka', style: t(15, w: FontWeight.w800)),
                 const SizedBox(height: 2),
-                Text('Setiap hari', style: t(12.5, color: C.muted)),
-                Text(kShopHours, style: t(12.5, color: C.muted)),
+                Text(kShop.sameEveryDay ? 'Setiap hari' : 'Hari ini', style: t(12.5, color: C.muted)),
+                Text(shopHoursToday(), style: t(12.5, color: C.muted)),
               ]),
             ),
-            Tag(open ? 'Buka sekarang' : 'Tutup', open ? C.green : C.gold),
+            Tag(kShop.tempClosed ? 'Tutup sementara' : (open ? 'Buka sekarang' : 'Tutup'), open ? C.green : C.gold),
           ]),
           const SizedBox(height: 12),
           Text(shopStatusNote(), style: t(12.5, color: C.brown)),
         ]),
       ),
     ]);
-  }
+  });
 }

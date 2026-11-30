@@ -33,7 +33,7 @@ class _TrackScreenState extends State<TrackScreen> {
     if (o.dpPaid == 0) return ('Menunggu DP ${rp(o.dp)}', 'Belum bayar', C.gold);
     if (o.remaining == 0) return ('Pembayaran', 'Lunas', C.green);
     if (o.status == St.menungguDesain || o.status == St.menungguVerifikasi) return ('DP sudah dibayar', 'Belum lunas', C.gold);
-    return ('Sisa tagihan ${rp(o.remaining)}', 'Belum lunas', C.gold);
+    return ('Sisa pembayaran ${rp(o.remaining)}', 'Belum lunas', C.gold);
   }
 
   Widget _card(Order o) {

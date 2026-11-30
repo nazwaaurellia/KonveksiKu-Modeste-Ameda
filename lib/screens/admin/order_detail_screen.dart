@@ -59,7 +59,7 @@ class OrderDetailScreen extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('Rincian harga', style: t(12, w: FontWeight.w800)),
                 const SizedBox(height: 6),
-                for (final l in orderLines(o)) _row('${l.label}${l.sub.isEmpty ? '' : ' · ${l.sub}'}', rp(l.unit * o.qty)),
+                for (final l in orderLines(o)) _row('${l.label}${l.sub.isEmpty ? '' : ' · ${l.sub}'}', rp(l.amountFor(o.qty))),
               ]),
             ),
             Box(
@@ -68,7 +68,7 @@ class OrderDetailScreen extends StatelessWidget {
                 _row('DP dibayar', rp(o.dpPaid)),
                 const Divider(),
                 Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                  Text('Sisa tagihan', style: t(13, w: FontWeight.w700)),
+                  Text('Sisa pembayaran', style: t(13, w: FontWeight.w700)),
                   Text(rp(o.remaining), style: h(16)),
                 ]),
               ]),

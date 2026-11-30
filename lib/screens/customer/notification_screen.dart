@@ -3,10 +3,13 @@ import '../../core/files.dart';
 import '../../core/store.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../admin/admin_ui.dart';
 import 'track_detail_screen.dart';
 
 class NotificationScreen extends StatelessWidget {
-  const NotificationScreen({super.key});
+  /// admin = true menampilkan notifikasi admin (DP masuk, chat, stok menipis).
+  final bool admin;
+  const NotificationScreen({this.admin = false, super.key});
 
   static (IconData?, Color, Color) _style(NKind k) {
     switch (k) {
@@ -36,7 +39,9 @@ class NotificationScreen extends StatelessWidget {
   void _open(BuildContext context, AppStore s, Notif n) {
     s.markRead(n);
     final match = s.orders.where((o) => o.id == n.orderId);
-    if (match.isNotEmpty) go(context, TrackDetailScreen(match.first));
+    if (match.isNotEmpty) {
+      admin ? openAdminOrder(context, match.first) : go(context, TrackDetailScreen(match.first));
+    }
   }
 
   Widget _row(BuildContext context, AppStore s, Notif n, int daysAgo, bool last) {
@@ -83,7 +88,9 @@ class NotificationScreen extends StatelessWidget {
         final today = DateTime.now();
         final base = DateTime(today.year, today.month, today.day);
         int ago(Notif n) => base.difference(DateTime(n.at.year, n.at.month, n.at.day)).inDays;
-        final sorted = [...s.notifs]..sort((a, b) => b.at.compareTo(a.at));
+        final source = admin ? s.adminNotifs : s.notifs;
+        final unread = source.where((x) => !x.read).length;
+        final sorted = [...source]..sort((a, b) => b.at.compareTo(a.at));
         final groups = <String, List<Notif>>{'Hari ini': [], 'Kemarin': [], 'Lebih lama': []};
         for (final n in sorted) {
           final d = ago(n);
@@ -92,8 +99,14 @@ class NotificationScreen extends StatelessWidget {
         return Screen(
           title: 'Notifikasi',
           back: true,
-          action: s.unreadCount > 0
-              ? TextButton(onPressed: s.markAllRead, child: Text('Tandai dibaca', style: t(12.5, color: C.brown, w: FontWeight.w700)))
+          action: unread > 0
+              ? TextButton(
+                  onPressed: () {
+                    for (final n in source) {
+                      n.read = true;
+                    }
+                    s.refresh();
+                  }, child: Text('Tandai dibaca', style: t(12.5, color: C.brown, w: FontWeight.w700)))
               : null,
           children: [
             if (sorted.isEmpty)

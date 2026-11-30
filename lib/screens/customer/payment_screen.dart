@@ -10,12 +10,6 @@ import '../../core/widgets.dart';
 import 'chat_screen.dart';
 import 'customer_shell.dart';
 
-const _wallets = ['GoPay', 'OVO', 'DANA', 'ShopeePay', 'LinkAja'];
-const _banks = ['BRI', 'BCA', 'Mandiri'];
-const _holder = 'Nazwa Aurellia Ababiluna Putri';
-const _walletNo = '082338958254';
-const _bankNo = {'BRI': '3643 0104 1485 539', 'BCA': '0987 6543 21', 'Mandiri': '1122 3344 55'};
-
 /// Pembayaran DP. Jika [order] diisi, pelanggan membayar untuk pesanan yang sudah ada.
 /// [remainder] = pelunasan sisa tagihan.
 class PaymentScreen extends StatefulWidget {
@@ -27,7 +21,9 @@ class PaymentScreen extends StatefulWidget {
 }
 
 class _PaymentScreenState extends State<PaymentScreen> {
-  String method = 'Transfer bank', wallet = 'DANA', bank = 'BRI';
+  late String method = kPay.methods.isEmpty ? '' : kPay.methods.first;
+  late String wallet = kPay.activeWallets.isEmpty ? '' : (kPay.activeWallets.contains('DANA') ? 'DANA' : kPay.activeWallets.first);
+  late String bank = kPay.activeBanks.isEmpty ? '' : kPay.activeBanks.first;
   String? proof;
   Uint8List? proofBytes;
 
@@ -43,8 +39,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
   Future<void> _saveQr() async {
     try {
-      final data = await rootBundle.load('assets/images/qris.png');
-      final ok = await saveBytes('qris-konveksiku.png', data.buffer.asUint8List());
+      final bytes = kPay.qrisBytes ?? (await rootBundle.load('assets/images/qris.png')).buffer.asUint8List();
+      final ok = await saveBytes('qris-modeste-ameda.png', bytes);
       if (mounted) toast(context, ok ? 'QR disimpan' : 'QR gagal disimpan');
     } catch (_) {
       if (mounted) toast(context, 'QR gagal disimpan');
@@ -104,18 +100,20 @@ class _PaymentScreenState extends State<PaymentScreen> {
                 borderRadius: BorderRadius.circular(22),
                 border: Border.all(color: const Color(0xFFE6D7B5)),
               ),
-              child: Image.asset(
-                'assets/images/qris.png',
-                width: 220,
-                height: 220,
-                filterQuality: FilterQuality.none,
-                errorBuilder: (_, __, ___) => const Icon(Icons.qr_code_2, size: 200, color: C.ink),
-              ),
+              child: kPay.qrisBytes != null
+                  ? Image.memory(kPay.qrisBytes!, width: 220, height: 220, fit: BoxFit.contain)
+                  : Image.asset(
+                      'assets/images/qris.png',
+                      width: 220,
+                      height: 220,
+                      filterQuality: FilterQuality.none,
+                      errorBuilder: (_, __, ___) => const Icon(Icons.qr_code_2, size: 200, color: C.ink),
+                    ),
             ),
             const SizedBox(height: 16),
             Text(rp(amount), style: h(30, C.brown)),
             const SizedBox(height: 8),
-            Text('a.n. $_holder\nBisa dibayar lewat aplikasi bank atau e-wallet apa saja.',
+            Text('a.n. ${kPay.holder}\nBisa dibayar lewat aplikasi bank atau e-wallet apa saja.',
                 textAlign: TextAlign.center, style: t(12.5, color: C.muted).copyWith(height: 1.45)),
             const SizedBox(height: 14),
             OutlinedButton.icon(
@@ -139,7 +137,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
     }
     final isW = method == 'E-wallet';
     final name = isW ? wallet : bank;
-    final no = isW ? _walletNo : _bankNo[bank]!;
+    final no = (isW ? kPay.wallets[wallet] : kPay.banks[bank]) ?? '-';
     return Box(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(isW ? 'Kirim ke $name' : 'Transfer ke $name', style: t(13, color: C.muted)),
@@ -155,7 +153,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
           ),
         ]),
         const SizedBox(height: 6),
-        Text('a.n. $_holder', style: t(13, color: C.muted)),
+        Text('a.n. ${kPay.holder}', style: t(13, color: C.muted)),
         Divider(height: 24, color: C.sand),
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
           Text('Nominal', style: t(14)),
@@ -205,7 +203,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
             ]),
             const SizedBox(height: 8),
             Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, crossAxisAlignment: CrossAxisAlignment.center, children: [
-              Text(rem ? 'Sisa tagihan' : 'DP 50%', style: t(14, w: FontWeight.w800)),
+              Text(rem ? 'Sisa pembayaran' : 'DP 50%', style: t(14, w: FontWeight.w800)),
               Text(rp(amount), style: h(24, C.brown)),
             ]),
             if (!rem) ...[
@@ -223,14 +221,14 @@ class _PaymentScreenState extends State<PaymentScreen> {
         ),
         const Label('Metode pembayaran'),
         Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final x in ['Transfer bank', 'QRIS', 'E-wallet']) Choice(x, method == x, () => setState(() => method = x)),
+          for (final x in kPay.methods) Choice(x, method == x, () => setState(() => method = x)),
         ]),
         if (method == 'E-wallet') ...[
           const Label('Pilih e-wallet'),
           Box(
             child: Column(children: [
-              for (var i = 0; i < _wallets.length; i++)
-                _radioRow(_wallets[i], wallet == _wallets[i], () => setState(() => wallet = _wallets[i]), last: i == _wallets.length - 1),
+              for (var i = 0; i < kPay.activeWallets.length; i++)
+                _radioRow(kPay.activeWallets[i], wallet == kPay.activeWallets[i], () => setState(() => wallet = kPay.activeWallets[i]), last: i == kPay.activeWallets.length - 1),
             ]),
           ),
         ],
@@ -238,13 +236,16 @@ class _PaymentScreenState extends State<PaymentScreen> {
           const Label('Pilih bank'),
           Box(
             child: Column(children: [
-              for (var i = 0; i < _banks.length; i++)
-                _radioRow(_banks[i], bank == _banks[i], () => setState(() => bank = _banks[i]), last: i == _banks.length - 1),
+              for (var i = 0; i < kPay.activeBanks.length; i++)
+                _radioRow(kPay.activeBanks[i], bank == kPay.activeBanks[i], () => setState(() => bank = kPay.activeBanks[i]), last: i == kPay.activeBanks.length - 1),
             ]),
           ),
         ],
         const SizedBox(height: 4),
-        _destination(amount),
+        if (kPay.methods.isEmpty)
+          Box(child: Text('Metode pembayaran belum tersedia. Silakan hubungi admin lewat chat.', style: t(13, color: C.muted)))
+        else
+          _destination(amount),
         GestureDetector(
           onTap: _pickProof,
           child: CustomPaint(
@@ -360,8 +361,8 @@ class PaymentSentScreen extends StatelessWidget {
               Divider(height: 22, color: C.sand),
               _row(remainder ? 'Pelunasan' : 'DP dibayar (50%)', rp(amount), bold: true),
               _row('Metode', method),
-              if (!remainder) _row('Sisa tagihan', rp(o.total - amount)),
-              if (!remainder) Text('Sisa tagihan dibayar saat pesanan selesai.', style: t(12, color: C.muted)),
+              if (!remainder) _row('Sisa pembayaran', rp(o.total - amount)),
+              if (!remainder) Text('Sisa pembayaran dilunasi saat pesanan selesai.', style: t(12, color: C.muted)),
             ]),
           ),
         ],

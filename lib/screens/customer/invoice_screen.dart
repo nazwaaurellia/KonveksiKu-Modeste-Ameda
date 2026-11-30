@@ -6,19 +6,19 @@ import '../../core/store.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 
-/// Invoice satu pesanan, bisa diunduh sebagai PDF, dicetak, atau dibagikan.
+/// Bukti transaksi satu pesanan, bisa diunduh sebagai PDF.
 class InvoiceScreen extends StatelessWidget {
   final Order order;
   const InvoiceScreen(this.order, {super.key});
 
   String get _email => AppStore.I.userName == order.customer ? AppStore.I.userEmail : '';
-  String get _file => 'Invoice-${order.id}.pdf';
+  String get _file => 'Bukti-Transaksi-${order.id}.pdf';
 
   Future<void> _run(BuildContext context, Future<void> Function(Uint8List) job) async {
     try {
       await job(await buildInvoicePdf(order, _email));
     } catch (_) {
-      if (context.mounted) toast(context, 'Gagal memproses invoice');
+      if (context.mounted) toast(context, 'Gagal memproses bukti transaksi');
     }
   }
 
@@ -41,7 +41,7 @@ class InvoiceScreen extends StatelessWidget {
     final i = InvoiceInfo.of(order, _email);
     final ok = i.status == 'Lunas';
     return Screen(
-      title: 'Invoice',
+      title: 'Bukti Transaksi',
       back: true,
       action: Tag(i.status, ok ? C.green : C.gold),
       bottom: Center(
@@ -53,7 +53,7 @@ class InvoiceScreen extends StatelessWidget {
             child: ElevatedButton.icon(
               onPressed: () => _run(context, (b) async {
                 final done = await saveBytes(_file, b, mime: 'application/pdf');
-                if (context.mounted) toast(context, done ? 'Invoice diunduh' : 'Invoice gagal disimpan');
+                if (context.mounted) toast(context, done ? 'Bukti transaksi diunduh' : 'Bukti transaksi gagal disimpan');
               }),
               icon: const Icon(Icons.file_download_outlined, size: 20),
               label: Text('Unduh PDF', style: t(14, color: Colors.white, w: FontWeight.w700)),
@@ -85,14 +85,15 @@ class InvoiceScreen extends StatelessWidget {
                   Text('Bordir, jahit, dan perlengkapan seragam', style: t(12, color: C.muted)),
                 ]),
               ),
-              Text('INVOICE', style: t(12, color: C.brown, w: FontWeight.w800).copyWith(letterSpacing: 1.4)),
             ]),
+            const SizedBox(height: 14),
+            Text('BUKTI TRANSAKSI', style: t(12, color: C.brown, w: FontWeight.w800).copyWith(letterSpacing: 1.4)),
             _div(),
-            _kv('No. invoice', i.number, bold: true),
+            _kv('No. transaksi', i.number, bold: true),
             _kv('Tanggal', i.date),
             _kv('No. pesanan', i.orderNo),
             _div(),
-            _cap('DITAGIHKAN KEPADA'),
+            _cap('PELANGGAN'),
             Text(i.customer, style: t(15, w: FontWeight.w800)),
             if (i.email.isNotEmpty) Text(i.email, style: t(12.5, color: C.muted)),
             _div(),
@@ -123,11 +124,11 @@ class InvoiceScreen extends StatelessWidget {
               ]),
             ],
             _div(),
-            _kv('Total', rp(i.total), bold: true),
+            _kv('Total pesanan', rp(i.total), bold: true),
             if (i.dpPaid > 0) _kv('DP dibayar · ${order.created}', '− ${rp(i.dpPaid)}'),
             const SizedBox(height: 6),
             Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-              Expanded(child: Text('Sisa tagihan', style: t(14, w: FontWeight.w800))),
+              Expanded(child: Text('Sisa pembayaran', style: t(14, w: FontWeight.w800))),
               Text(rp(i.remaining), style: h(26)),
             ]),
             const SizedBox(height: 14),
@@ -135,11 +136,15 @@ class InvoiceScreen extends StatelessWidget {
               width: double.infinity,
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(color: const Color(0xFFFBEFD5), borderRadius: BorderRadius.circular(14)),
-              child: Text.rich(TextSpan(style: t(13).copyWith(height: 1.45), children: [
-                const TextSpan(text: 'Bayar sisa tagihan ke '),
-                TextSpan(text: kBankLine, style: t(13, w: FontWeight.w800)),
-                const TextSpan(text: ' a.n. $kBankHolder.'),
-              ])),
+              child: i.remaining == 0
+                  ? Text('Pembayaran sudah lunas. Terima kasih.', style: t(13))
+                  : (kBankLine.isEmpty
+                      ? Text('Sisa pembayaran dilunasi saat pesanan selesai.', style: t(13))
+                      : Text.rich(TextSpan(style: t(13).copyWith(height: 1.45), children: [
+                          const TextSpan(text: 'Sisa pembayaran dilunasi saat pesanan selesai, bisa lewat transfer ke '),
+                          TextSpan(text: kBankLine, style: t(13, w: FontWeight.w800)),
+                          TextSpan(text: ' a.n. $kBankHolder.'),
+                        ]))),
             ),
             const SizedBox(height: 16),
             Row(crossAxisAlignment: CrossAxisAlignment.center, children: [

@@ -133,7 +133,7 @@ class TrackDetailScreen extends StatelessWidget {
                 Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('Sisa tagihan', style: t(13.5, w: FontWeight.w700)),
+                      Text('Sisa pembayaran', style: t(13.5, w: FontWeight.w700)),
                       const SizedBox(height: 6),
                       Tag(o.remaining == 0 ? 'Lunas' : 'Belum lunas', o.remaining == 0 ? C.green : C.gold),
                     ]),
@@ -148,7 +148,7 @@ class TrackDetailScreen extends StatelessWidget {
                     child: Row(children: [
                       const Icon(Icons.description_outlined, size: 20, color: C.brown),
                       const SizedBox(width: 12),
-                      Expanded(child: Text('Lihat invoice', style: t(14, w: FontWeight.w700))),
+                      Expanded(child: Text('Lihat bukti transaksi', style: t(14, w: FontWeight.w700))),
                       const Icon(Icons.chevron_right, color: C.ink),
                     ]),
                   ),

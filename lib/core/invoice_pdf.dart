@@ -6,8 +6,9 @@ import 'price_ui.dart';
 import 'store.dart';
 import 'widgets.dart' show rp;
 
-const kBankLine = 'BRI 3643 0104 1485 539';
-const kBankHolder = 'Nazwa Aurellia Ababiluna Putri';
+/// Rekening utama untuk pelunasan (diambil dari pengaturan metode pembayaran admin).
+String get kBankLine => kPay.mainBankLine;
+String get kBankHolder => kPay.holder;
 
 String _sentence(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1).toLowerCase();
 
@@ -21,7 +22,7 @@ class InvoiceInfo {
       this.status, this.total, this.dpPaid, this.remaining, this.qty, this.lines);
 
   factory InvoiceInfo.of(Order o, String email) => InvoiceInfo._(
-        'INV-${o.id}',
+        'TRX-${o.id}',
         '${o.created} ${DateTime.now().year}',
         '#${o.id}',
         o.customer,
@@ -35,7 +36,7 @@ class InvoiceInfo {
         o.remaining,
         o.qty,
         [
-          for (final l in orderLines(o)) (label: l.label, sub: l.sub, perPcs: '${rp(l.unit)} / pcs', amount: l.unit * o.qty),
+          for (final l in orderLines(o)) (label: l.label, sub: l.sub, perPcs: l.note ?? '${rp(l.unit)} / pcs', amount: l.unit * (l.qty ?? o.qty)),
         ],
       );
 
@@ -85,14 +86,14 @@ Future<Uint8List> buildInvoicePdf(Order o, String email) async {
               pw.Text('Bordir, jahit, dan perlengkapan seragam', style: const pw.TextStyle(fontSize: 10, color: muted)),
             ]),
           ]),
-          pw.Text('INVOICE', style: pw.TextStyle(fontSize: 12, color: brown, fontWeight: pw.FontWeight.bold, letterSpacing: 1.5)),
+          pw.Text('BUKTI TRANSAKSI', style: pw.TextStyle(fontSize: 12, color: brown, fontWeight: pw.FontWeight.bold, letterSpacing: 1.5)),
         ]),
         div(),
-        row('No. invoice', i.number, bold: true),
+        row('No. transaksi', i.number, bold: true),
         row('Tanggal', i.date),
         row('No. pesanan', i.orderNo),
         div(),
-        label('DITAGIHKAN KEPADA'),
+        label('PELANGGAN'),
         pw.Text(i.customer, style: pw.TextStyle(fontSize: 12, color: ink, fontWeight: pw.FontWeight.bold)),
         if (i.email.isNotEmpty) pw.Text(i.email, style: const pw.TextStyle(fontSize: 10, color: muted)),
         div(),
@@ -121,11 +122,11 @@ Future<Uint8List> buildInvoicePdf(Order o, String email) async {
           ),
         ],
         div(),
-        row('Total', rp(i.total), bold: true, color: ink),
+        row('Total pesanan', rp(i.total), bold: true, color: ink),
         if (i.dpPaid > 0) row('DP dibayar', '- ${rp(i.dpPaid)}'),
         pw.SizedBox(height: 6),
         pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
-          pw.Text('Sisa tagihan', style: pw.TextStyle(fontSize: 12, color: ink, fontWeight: pw.FontWeight.bold)),
+          pw.Text('Sisa pembayaran', style: pw.TextStyle(fontSize: 12, color: ink, fontWeight: pw.FontWeight.bold)),
           pw.Text(rp(i.remaining), style: pw.TextStyle(fontSize: 20, color: ink, fontWeight: pw.FontWeight.bold)),
         ]),
         pw.SizedBox(height: 14),
@@ -133,13 +134,17 @@ Future<Uint8List> buildInvoicePdf(Order o, String email) async {
           width: double.infinity,
           padding: const pw.EdgeInsets.all(12),
           decoration: pw.BoxDecoration(color: const PdfColor.fromInt(0xFFFBEFD5), borderRadius: pw.BorderRadius.circular(8)),
-          child: pw.RichText(
-            text: pw.TextSpan(style: const pw.TextStyle(fontSize: 10, color: ink), children: [
-              const pw.TextSpan(text: 'Bayar sisa tagihan ke '),
-              pw.TextSpan(text: kBankLine, style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
-              pw.TextSpan(text: ' a.n. $kBankHolder.'),
-            ]),
-          ),
+          child: i.remaining == 0
+              ? pw.Text('Pembayaran sudah lunas. Terima kasih.', style: const pw.TextStyle(fontSize: 10, color: ink))
+              : kBankLine.isEmpty
+                  ? pw.Text('Sisa pembayaran dilunasi saat pesanan selesai.', style: const pw.TextStyle(fontSize: 10, color: ink))
+                  : pw.RichText(
+                      text: pw.TextSpan(style: const pw.TextStyle(fontSize: 10, color: ink), children: [
+                        const pw.TextSpan(text: 'Sisa pembayaran dilunasi saat pesanan selesai, bisa lewat transfer ke '),
+                        pw.TextSpan(text: kBankLine, style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+                        pw.TextSpan(text: ' a.n. $kBankHolder.'),
+                      ]),
+                    ),
         ),
         pw.SizedBox(height: 16),
         pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.center, children: [

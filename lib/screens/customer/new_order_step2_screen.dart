@@ -23,7 +23,7 @@ class _Cfg {
 
 const _cfg = <String, _Cfg>{
   'jahit': _Cfg('Warna', 'Isi jumlah tiap ukuran untuk setiap warna.',
-      [('S', null), ('M', null), ('L', null), ('XL', null), ('XXL', null)], [4, 8, 8, 4, 0], '+ Ukuran lain (XS, 3XL, anak)',
+      [('Anak', null), ('S', null), ('M', null), ('L', null), ('XL', null), ('XXL', null)], [0, 0, 0, 0, 0, 0], '+ Ukuran lain (XS, 3XL, anak)',
       'Tulis permintaan khusus, mis. model kerah atau panjang lengan', 'Bordir', [
         ('Posisi (bisa lebih dari satu)', 'pos', ['Dada kiri']),
         ('Ukuran bordir', 'bsize', ['5 cm', '8 cm', '10 cm']),

@@ -16,7 +16,7 @@ class PriceBook {
     'Polyester': 25000, 'Katun': 30000, 'Drill': 28000, 'CVC': 32000, 'Toyobo': 30000, 'Fleece': 45000, 'Denim': 55000,
     'Baby terry': 38000, 'Lacoste': 42000, 'Rayon': 30000, 'Satin': 35000, 'Cotton combed': 45000, 'Linen': 60000,
     'Flanel': 38000, 'Kanvas': 35000, 'Canvas': 40000, 'Beludru': 55000, 'Oxford': 40000, 'Twill': 38000, 'Spandek': 30000,
-    'Voal': 35000, 'Paris': 38000, 'Sifon': 32000, 'Jersey': 34000, 'Wolfis': 30000, 'Ceruty': 40000, 'Crinkle': 33000,
+    'Voal': 30000, 'Paris': 38000, 'Sifon': 32000, 'Jersey': 34000, 'Wolfis': 30000, 'Ceruty': 40000, 'Crinkle': 33000,
     'Premium silk': 65000, 'Bubble pop': 38000, 'Rafael': 30000, 'Taslan': 28000, 'Jaring': 22000, 'Corduroy': 52000,
     'Nilon': 30000, 'Wol': 50000, 'Bambu': 40000, 'Terry (handuk)': 40000, 'Akrilik': 35000, 'Katun + spandex': 36000,
     'Microfiber': 30000, 'Rajut': 35000, 'Jacquard': 60000, 'Sutra imitasi': 48000, 'Tetoron': 27000, 'Marcopolo': 30000,
@@ -26,22 +26,74 @@ class PriceBook {
   };
   /// Bahan yang tidak ada di daftar memakai harga perkiraan ini sampai admin menetapkan harganya.
   static const int defaultFabric = 30000;
+  /// Kebutuhan kain bawaan (meter) bila ukuran tidak ada di tabel per ukuran.
   final Map<String, double> meters = {
     'Seragam': 2.0, 'Kemeja': 1.5, 'Kaos': 1.2, 'Jaket': 2.5, 'Rompi': 1.2, 'Batik': 2.0,
     'Topi': 0.4, 'Dasi': 0.5, 'Hijab': 1.2, 'Kaos Kaki': 0.3, 'Tas': 0.8,
   };
   final Map<String, int> sewFee = {
-    'Seragam': 40000, 'Kemeja': 35000, 'Kaos': 25000, 'Jaket': 60000, 'Rompi': 30000, 'Batik': 45000,
+    'Seragam': 40000, 'Kemeja': 45000, 'Kaos': 30000, 'Jaket': 70000, 'Rompi': 35000, 'Batik': 50000,
     'Topi': 20000, 'Dasi': 15000, 'Hijab': 15000, 'Kaos Kaki': 8000, 'Tas': 30000,
   };
+  /// Kebutuhan kain per ukuran (meter) untuk tiap produk. Diatur admin di "Kebutuhan ukuran".
+  final Map<String, Map<String, double>> sizeMeters = {
+    'Seragam': {'Anak': 1.5, 'S': 1.8, 'M': 2.0, 'L': 2.2, 'XL': 2.4, 'XXL': 2.6},
+    'Kemeja': {'Anak': 1.2, 'S': 1.4, 'M': 1.6, 'L': 1.8, 'XL': 2.0, 'XXL': 2.2},
+    'Kaos': {'Anak': 0.8, 'S': 1.0, 'M': 1.1, 'L': 1.2, 'XL': 1.3, 'XXL': 1.4},
+    'Jaket': {'Anak': 1.8, 'S': 2.2, 'M': 2.4, 'L': 2.6, 'XL': 2.8, 'XXL': 3.0},
+    'Rompi': {'Anak': 0.8, 'S': 1.0, 'M': 1.1, 'L': 1.2, 'XL': 1.3, 'XXL': 1.4},
+    'Batik': {'Anak': 1.5, 'S': 1.8, 'M': 2.0, 'L': 2.2, 'XL': 2.4, 'XXL': 2.6},
+    'Hijab': {'Anak': 1.0, 'Standar': 1.2, 'Besar': 1.4},
+    'Dasi': {'Dewasa': 0.5, 'Remaja': 0.4, 'Anak': 0.3},
+    'Topi': {'Dewasa': 0.4, 'Anak': 0.3},
+    'Kaos Kaki': {'Anak': 0.2, 'S': 0.25, 'M': 0.3, 'L': 0.35},
+  };
+  double metersFor(String product, String size) => sizeMeters[product]?[size] ?? meters[product] ?? 1.5;
   final Map<String, int> bordir = {...kBordirAll};
+  /// Harga bordir untuk ukuran di luar daftar. Dikosongkan (0): admin yang mengonfirmasi sebelum DP.
+  int bordirOther = 0;
   int fabric(String f) => fabricPerM[f] ?? defaultFabric;
 }
 
 final kPrices = PriceBook();
 
+/// Pengaturan metode pembayaran (diatur admin, dipakai halaman pembayaran pelanggan).
+class PayBook {
+  String holder = 'Nazwa Aurellia Ababiluna Putri';
+  final Map<String, String> banks = {'BRI': '3643 0104 1485 539', 'BCA': '0987 6543 21', 'Mandiri': '1122 3344 55'};
+  final Set<String> bankOn = {'BRI', 'BCA', 'Mandiri'};
+  final Map<String, String> wallets = {
+    'GoPay': '082338958254', 'OVO': '082338958254', 'DANA': '082338958254', 'ShopeePay': '082338958254', 'LinkAja': '082338958254',
+  };
+  final Set<String> walletOn = {'GoPay', 'OVO', 'DANA', 'ShopeePay', 'LinkAja'};
+  bool qrisOn = true;
+  Uint8List? qrisBytes; // gambar QRIS buatan admin (jika diunggah)
+
+  List<String> get activeBanks => banks.keys.where(bankOn.contains).toList();
+  List<String> get activeWallets => wallets.keys.where(walletOn.contains).toList();
+  List<String> get methods => [
+        if (activeBanks.isNotEmpty) 'Transfer bank',
+        if (qrisOn) 'QRIS',
+        if (activeWallets.isNotEmpty) 'E-wallet',
+      ];
+  String get mainBankLine => activeBanks.isEmpty ? '' : '${activeBanks.first} ${banks[activeBanks.first]}';
+}
+
+final kPay = PayBook();
+
 const kSteps = ['Pesanan diterima', 'DP terverifikasi', 'Desain disetujui', 'Dibordir', 'Selesai', 'Siap diambil'];
 const kMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+/// Satu baris kebutuhan kain: ukuran, jumlah pcs, meter per pcs, harga per meter.
+class BahanRow {
+  final String size, fabric;
+  final int qty, perM;
+  final double meters;
+  const BahanRow(this.size, this.fabric, this.qty, this.meters, this.perM);
+  int get unit => (meters * perM).round();
+  int get amount => unit * qty;
+  String get metersText => meters.toString().replaceAll('.0', '').replaceAll('.', ',');
+}
 
 class Order {
   final String id, title, product, service, fabric, colors, size, bsize, note, created;
@@ -57,6 +109,8 @@ class Order {
   // Rincian harga per pcs (tersimpan saat pesanan dibuat; dipakai pelanggan & admin)
   int bahanUnit, jahitUnit, bordirUnit;
   String bahanSub, jahitSub, bordirSub;
+  /// Rincian bahan per ukuran (kosong untuk pesanan lama / bahan sendiri).
+  List<BahanRow> bahanRows;
 
   Order({
     required this.id,
@@ -87,9 +141,10 @@ class Order {
     this.bahanSub = '',
     this.jahitSub = '',
     this.bordirSub = '',
+    this.bahanRows = const [],
   });
 
-  int get total => qty * unit;
+  int get total => bahanRows.isEmpty ? qty * unit : bahanRows.fold<int>(0, (a, r) => a + r.amount) + (jahitUnit + bordirUnit) * qty;
   int get dp => total ~/ 2;
   int get remaining => total - dpPaid;
   bool get isDone => status == St.selesai || status == St.diambil;
@@ -228,11 +283,25 @@ class OrderDraft {
   int get posCount => positions.isEmpty ? 1 : positions.length;
   double get _meters => kPrices.meters[product] ?? 1.5;
   String get meterText => '±${_meters.toString().replaceAll('.0', '').replaceAll('.', ',')} m per pcs';
-  int get bahanUnit => (!jahit || ownMaterial) ? 0 : (kPrices.fabric(fabric) * _meters).round();
+
+  /// Kebutuhan kain per ukuran (jumlah dari semua warna). Kosong jika bahan sendiri / Bordir saja.
+  List<BahanRow> get bahanRows {
+    if (!jahit || ownMaterial) return const [];
+    final perSize = <String, int>{};
+    for (final c in colors) {
+      (sizes[c] ?? const <String, int>{}).forEach((size, q) {
+        if (q > 0) perSize[size] = (perSize[size] ?? 0) + q;
+      });
+    }
+    final perM = kPrices.fabric(fabric);
+    return [for (final e in perSize.entries) BahanRow(e.key, fabric, e.value, kPrices.metersFor(product, e.key), perM)];
+  }
+
+  int get bahanTotal => bahanRows.fold<int>(0, (a, r) => a + r.amount);
   int get jahitUnit => jahit ? (kPrices.sewFee[product] ?? 30000) : 0;
-  int get bordirUnit => withBordir ? (kPrices.bordir[bsize] ?? 6000) * posCount : 0;
-  int get unit => bahanUnit + jahitUnit + bordirUnit;
-  int get total => unit * qty;
+  int get bordirUnit => withBordir ? (kPrices.bordir[bsize] ?? kPrices.bordirOther) * posCount : 0;
+  int get unit => qty == 0 ? 0 : (total / qty).round();
+  int get total => bahanTotal + (jahitUnit + bordirUnit) * qty;
   int get dp => total ~/ 2;
 
   /// Nilai awal sesuai jenis form (dipanggil saat layanan dipilih).
@@ -268,12 +337,27 @@ class Notif {
   Notif(this.title, this.body, this.at, this.kind, {this.orderId, this.read = false});
 }
 
+/// Satu pesan chat antara pelanggan dan admin.
+class ChatMsg {
+  final String text;
+  final DateTime at;
+  final bool fromAdmin;
+  final String? fileName;
+  final Uint8List? fileBytes;
+  bool read; // sudah dibaca oleh penerima
+  ChatMsg(this.text, this.at, this.fromAdmin, {this.fileName, this.fileBytes, this.read = false});
+  bool get isImage {
+    final n = (fileName ?? '').toLowerCase();
+    return fileBytes != null && ['.png', '.jpg', '.jpeg', '.webp', '.gif'].any(n.endsWith);
+  }
+}
+
 List<Notif> _seedNotifs() {
   final n = DateTime.now();
   DateTime at(int daysAgo, int h, int m) => DateTime(n.year, n.month, n.day, h, m).subtract(Duration(days: daysAgo));
   return [
     Notif('Pesanan siap diambil', 'Tas seminar (#BK-0138) sudah selesai. Silakan ambil di toko.', at(0, 9, 20), NKind.ready, orderId: 'BK-0138'),
-    Notif('Foto progress baru', 'Operator Dani mengirim 3 foto untuk Seragam PKK.', at(0, 8, 45), NKind.photo, orderId: 'BK-0142'),
+    Notif('Foto progress baru', 'Operator Wawa mengirim 3 foto untuk Seragam PKK.', at(0, 8, 45), NKind.photo, orderId: 'BK-0142'),
     Notif('Balasan dari admin', 'Halo! Bordirnya sedang berjalan, estimasi selesai 18 Nov.', at(0, 8, 40), NKind.chat, orderId: 'BK-0142'),
     Notif('Tahap berganti: Dibordir', 'Seragam PKK (#BK-0142) sekarang dalam tahap Dibordir.', at(1, 15, 10), NKind.stage, orderId: 'BK-0142', read: true),
     Notif('DP terverifikasi', 'Topi komunitas (#BK-0141) mulai diproses.', at(7, 10, 0), NKind.dp, orderId: 'BK-0141', read: true),
@@ -291,6 +375,33 @@ class AppStore extends ChangeNotifier {
   OrderDraft draft = OrderDraft();
   int _next = 143;
   final List<Notif> notifs = _seedNotifs();
+  /// Notifikasi untuk admin (DP masuk, chat, stok menipis). Dibuat saat pertama dibuka.
+  late final List<Notif> adminNotifs = _seedAdmin();
+  int get adminUnread => adminNotifs.where((x) => !x.read).length;
+
+  List<Notif> _seedAdmin() {
+    final n = DateTime.now();
+    return [
+      for (final o in orders.where((o) => o.status == St.menungguVerifikasi))
+        Notif('DP masuk', '${o.customer} mengirim bukti DP untuk ${o.title} (#${o.id}). Menunggu verifikasi.', n.subtract(const Duration(minutes: 20)), NKind.dp, orderId: o.id),
+      for (final i in stock.where((e) => e.low))
+        Notif('Stok menipis', '${i.name} tersisa ${i.qty} ${i.unit}.', n.subtract(const Duration(hours: 2)), NKind.warn),
+    ];
+  }
+
+  void _adminNote(NKind k, String title, String body, [String? orderId]) {
+    adminNotifs.insert(0, Notif(title, body, DateTime.now(), k, orderId: orderId));
+  }
+
+  /// Pelanggan mengirim pesan chat: tampilkan sebagai notifikasi admin.
+  void customerMessage(Order? o, String text) {
+    _adminNote(NKind.chat, 'Pesan baru dari $userName', o == null ? text : '${o.title} (#${o.id}): $text', o?.id);
+    notifyListeners();
+  }
+
+  /// Dipakai layar pengaturan admin setelah mengubah data bersama.
+  void refresh() => notifyListeners();
+
   int get unreadCount => notifs.where((x) => !x.read).length;
 
   void _note(Order o, NKind k, String title, String body) {
@@ -303,6 +414,36 @@ class AppStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ---------- Chat pelanggan <-> admin (satu percakapan per pelanggan) ----------
+  final Map<String, List<ChatMsg>> chats = {};
+  List<ChatMsg> threadOf(String customer) => chats[customer] ?? const [];
+
+  void sendChat(String customer, ChatMsg m) {
+    (chats[customer] ??= []).add(m);
+    // Balasan admin juga muncul sebagai notifikasi di sisi pelanggan.
+    if (m.fromAdmin) {
+      notifs.insert(0, Notif('Balasan dari admin', m.text.isNotEmpty ? m.text : (m.fileName ?? 'Berkas'), m.at, NKind.chat));
+    }
+    notifyListeners();
+  }
+
+  /// Pesan yang belum dibaca penerimanya: admin membaca pesan pelanggan, pelanggan membaca pesan admin.
+  int unreadChat(String customer, {required bool asAdmin}) =>
+      threadOf(customer).where((m) => !m.read && m.fromAdmin != asAdmin).length;
+
+  int get adminChatUnread => chats.keys.fold<int>(0, (a, c) => a + unreadChat(c, asAdmin: true));
+
+  void markChatRead(String customer, {required bool asAdmin}) {
+    var changed = false;
+    for (final m in threadOf(customer)) {
+      if (!m.read && m.fromAdmin != asAdmin) {
+        m.read = true;
+        changed = true;
+      }
+    }
+    if (changed) notifyListeners();
+  }
+
   void markAllRead() {
     for (final n in notifs) {
       n.read = true;
@@ -312,10 +453,10 @@ class AppStore extends ChangeNotifier {
   final Map<String, String> _users = {};
 
   final List<Order> orders = [
-    Order(id: 'BK-0142', title: 'Seragam PKK', customer: 'Sari', product: 'Seragam', service: 'Bordir Saja', fabric: 'Bahan sendiri', detail: 'Dada kiri · 8 cm · benang hitam dan kuning', bordirUnit: 8000, bordirSub: 'Dada kiri · 8 cm', qty: 48, unit: 8000, status: St.dibordir, dpPaid: 192000, paidWeek: 4, operator: 'Dani', created: '10 Nov', note: 'Logo di dada kiri, benang emas agak tebal.'),
+    Order(id: 'BK-0142', title: 'Seragam PKK', customer: 'Sari', product: 'Seragam', service: 'Bordir Saja', fabric: 'Bahan sendiri', detail: 'Dada kiri · 8 cm · benang hitam dan kuning', bordirUnit: 8000, bordirSub: 'Dada kiri · 8 cm', qty: 48, unit: 8000, status: St.dibordir, dpPaid: 192000, paidWeek: 4, operator: 'Wawa', created: '10 Nov', note: 'Logo di dada kiri, benang emas agak tebal.'),
     Order(id: 'BK-0141', title: 'Topi komunitas', customer: 'Sari', product: 'Topi', service: 'Bordir Saja', fabric: 'Bahan sendiri', qty: 100, unit: 8000, status: St.menungguDp, created: '12 Nov'),
     Order(id: 'BK-0139', title: 'Jaket angkatan', customer: 'Sari', product: 'Jaket', qty: 30, unit: 90000, status: St.diambil, dpPaid: 2700000, paidWeek: 1, operator: 'Rina', created: '28 Okt'),
-    Order(id: 'BK-0138', title: 'Tas seminar', customer: 'Sari', product: 'Tas', qty: 60, unit: 60000, status: St.selesai, dpPaid: 1800000, paidWeek: 3, operator: 'Dani', created: '5 Nov'),
+    Order(id: 'BK-0138', title: 'Tas seminar', customer: 'Sari', product: 'Tas', qty: 60, unit: 60000, status: St.selesai, dpPaid: 1800000, paidWeek: 3, operator: 'Wawa', created: '5 Nov'),
   ];
 
   final List<StockItem> stock = [
@@ -404,7 +545,8 @@ class AppStore extends ChangeNotifier {
       note: d.note,
       qty: d.qty,
       unit: d.unit,
-      bahanUnit: d.bahanUnit,
+      bahanUnit: d.qty == 0 ? 0 : (d.bahanTotal / d.qty).round(),
+      bahanRows: d.bahanRows,
       jahitUnit: d.jahitUnit,
       bordirUnit: d.bordirUnit,
       bahanSub: !d.jahit ? '' : (d.ownMaterial ? 'Bawa bahan sendiri' : '${d.fabric} · ${d.meterText}'),
@@ -420,6 +562,7 @@ class AppStore extends ChangeNotifier {
     );
     orders.insert(0, o);
     draft = OrderDraft();
+    if (proof) _adminNote(NKind.dp, 'DP masuk', '${o.customer} mengirim bukti DP untuk ${o.title} (#${o.id}).', o.id);
     _note(o, NKind.dp, proof ? 'Bukti pembayaran terkirim' : 'Pesanan disimpan',
         proof ? '${o.title} (#${o.id}): admin akan memverifikasi maksimal 1 jam.' : '${o.title} (#${o.id}) menunggu DP. Bayar kapan saja untuk memulai produksi.');
     notifyListeners();
@@ -428,6 +571,7 @@ class AppStore extends ChangeNotifier {
 
   void sendProof(Order o) {
     o.status = St.menungguVerifikasi;
+    _adminNote(NKind.dp, 'DP masuk', '${o.customer} mengirim bukti DP untuk ${o.title} (#${o.id}).', o.id);
     _note(o, NKind.dp, 'Bukti pembayaran terkirim', '${o.title} (#${o.id}): admin akan memverifikasi maksimal 1 jam.');
     notifyListeners();
   }
@@ -443,7 +587,7 @@ class AppStore extends ChangeNotifier {
 
   void approveDesign(Order o) {
     o.revisi = false;
-    o.operator = 'Dani';
+    o.operator = 'Wawa';
     o.prodStage = 0;
     o.status = St.dibordir;
     _use('Emas');
@@ -502,7 +646,9 @@ class AppStore extends ChangeNotifier {
   }
 
   void adjustStock(StockItem s, int delta) {
+    final wasLow = s.low;
     s.qty = (s.qty + delta).clamp(0, s.max).toInt();
+    if (s.low && !wasLow) _adminNote(NKind.warn, 'Stok menipis', '${s.name} tersisa ${s.qty} ${s.unit}.');
     notifyListeners();
   }
 

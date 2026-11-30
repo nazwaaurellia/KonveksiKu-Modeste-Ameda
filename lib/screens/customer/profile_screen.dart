@@ -86,7 +86,7 @@ class ProfileScreen extends StatelessWidget {
         _tile(const Icon(Icons.history, size: 20, color: C.brown), 'Riwayat pesanan', 'Pesanan yang sudah selesai',
             () => go(context, const HistoryScreen())),
         const Label('Bantuan'),
-        _tile(const ChatIcon(size: 20), 'Chat admin', 'Online', () => go(context, const ChatScreen())),
+        _tile(const ChatIcon(size: 20), 'Chat admin', 'Online', () => go(context, const ChatScreen()), badge: s.unreadChat(s.userName, asAdmin: false)),
         const SizedBox(height: 10),
         Center(
           child: ConstrainedBox(
