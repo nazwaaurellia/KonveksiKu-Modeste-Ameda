@@ -45,8 +45,12 @@ class OrderDetailScreen extends StatelessWidget {
                 decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: cur ? C.brown : const Color(0xFFD9C9A3), width: cur ? 2.4 : 1.8)),
               ),
         const SizedBox(width: 14),
-        Expanded(child: Text(o.steps[i], style: t(14, w: (done || cur) ? FontWeight.w800 : FontWeight.w500, color: (done || cur) ? C.ink : C.muted))),
-        Text(info, style: t(12, color: C.muted)),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(o.steps[i], style: t(14, w: (done || cur) ? FontWeight.w800 : FontWeight.w500, color: (done || cur) ? C.ink : C.muted)),
+            if (info.isNotEmpty) ...[const SizedBox(height: 2), Text(info, style: t(12, color: C.muted))],
+          ]),
+        ),
         const SizedBox(width: 6),
         const Icon(Icons.chevron_right, size: 18, color: C.muted),
       ]),
@@ -109,11 +113,6 @@ class OrderDetailScreen extends StatelessWidget {
                     Text(o.customer, style: t(15, w: FontWeight.w800)),
                     Text(o.customer == s.userName ? s.userEmail : 'Pelanggan', style: t(12, color: C.muted)),
                   ]),
-                ),
-                OutlinedButton(
-                  onPressed: toChat,
-                  style: OutlinedButton.styleFrom(side: const BorderSide(color: C.brown), shape: const StadiumBorder(), minimumSize: const Size(0, 34), padding: const EdgeInsets.symmetric(horizontal: 18)),
-                  child: Text('Chat', style: t(13, color: C.brown, w: FontWeight.w700)),
                 ),
               ]),
             ),

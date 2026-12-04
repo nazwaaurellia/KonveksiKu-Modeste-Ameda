@@ -53,7 +53,7 @@ class _TrackScreenState extends State<TrackScreen> {
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Expanded(child: Text(o.title, style: t(17, w: FontWeight.w800), maxLines: 1, overflow: TextOverflow.ellipsis)),
+            Expanded(child: Text(o.title, style: t(17, w: FontWeight.w800))),
             const Icon(Icons.chevron_right, color: C.ink),
           ]),
           const SizedBox(height: 2),

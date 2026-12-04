@@ -111,14 +111,14 @@ class _TopBar extends StatelessWidget {
           ? Row(children: [
               back ? backBtn : const SizedBox(width: 48),
               Expanded(
-                child: Text(title ?? '', textAlign: TextAlign.center, style: h(21), maxLines: 1, overflow: TextOverflow.ellipsis),
+                child: FittedBox(fit: BoxFit.scaleDown, child: Text(title ?? '', textAlign: TextAlign.center, style: h(21))),
               ),
               action ?? const SizedBox(width: 48),
             ])
           : Row(children: [
               if (back) backBtn,
               if (title != null)
-                Expanded(child: Text(title!, style: h(22), maxLines: 1, overflow: TextOverflow.ellipsis))
+                Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(title!, style: h(22))))
               else
                 const Spacer(),
               if (action != null) ...[const SizedBox(width: 8), action!],
@@ -156,19 +156,17 @@ class Btn extends StatelessWidget {
         side: light ? const BorderSide(color: C.ink, width: 1) : BorderSide.none,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(h / 2)),
       ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Flexible(
-          child: Text(label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: t(compact ? 12 : 13, color: fg, w: FontWeight.w600)),
-        ),
-        if (icon != null) ...[const SizedBox(width: 6), Icon(icon, size: 18, color: fg)],
-      ]),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Text(label, style: t(compact ? 12 : 13, color: fg, w: FontWeight.w600)),
+          if (icon != null) ...[const SizedBox(width: 6), Icon(icon, size: 18, color: fg)],
+        ]),
+      ),
     );
     if (compact) return Center(child: button);
     return Center(
-      child: ConstrainedBox(constraints: BoxConstraints(maxWidth: wide ? double.infinity : (large ? 300 : 280)), child: button),
+      child: ConstrainedBox(constraints: BoxConstraints(maxWidth: wide ? double.infinity : (large ? 270 : 250)), child: button),
     );
   }
 }
@@ -183,7 +181,7 @@ class Box extends StatelessWidget {
         onTap: onTap,
         child: Container(
           width: double.infinity,
-          margin: const EdgeInsets.only(bottom: 14),
+          margin: const EdgeInsets.only(bottom: 12),
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: color,
@@ -267,7 +265,7 @@ class Label extends StatelessWidget {
   const Label(this.text, {super.key});
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(top: 26, bottom: 12),
+        padding: const EdgeInsets.only(top: 16, bottom: 8),
         child: Text(text.toUpperCase(),
             style: t(11, color: C.brown, w: FontWeight.w800).copyWith(letterSpacing: 1.2)),
       );
@@ -331,9 +329,9 @@ class OrderTile extends StatelessWidget {
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(o.title, style: t(13, w: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis),
+            Text(o.title, style: t(13, w: FontWeight.w700)),
             Text(admin ? '#${o.id} · ${o.customer} · ${o.qty} pcs' : '#${o.id} · ${o.qty} pcs',
-                style: t(10, color: C.muted), maxLines: 1, overflow: TextOverflow.ellipsis),
+                style: t(10, color: C.muted)),
           ]),
         ),
         const SizedBox(width: 8),

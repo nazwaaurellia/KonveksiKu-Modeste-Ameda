@@ -75,7 +75,7 @@ class SectionRow extends StatelessWidget {
   const SectionRow(this.title, {this.trailing, super.key});
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(top: 20, bottom: 12),
+        padding: const EdgeInsets.only(top: 16, bottom: 8),
         child: Row(children: [
           Expanded(
             child: Text(title.toUpperCase(), style: t(11, color: C.brown, w: FontWeight.w800).copyWith(letterSpacing: 1.2)),
@@ -263,8 +263,6 @@ class UploadBox extends StatelessWidget {
                 Icon(attached ? Icons.check_circle : Icons.upload, color: attached ? C.green : C.brown, size: 26),
               const SizedBox(height: 8),
               Text(attached ? (fileName ?? 'Berkas dilampirkan') : title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   style: t(14, w: FontWeight.w800, color: attached ? C.green : C.ink)),
               const SizedBox(height: 3),
               Text(attached ? 'Ketuk untuk mengganti berkas' : sub, style: t(12, color: C.muted), textAlign: TextAlign.center),

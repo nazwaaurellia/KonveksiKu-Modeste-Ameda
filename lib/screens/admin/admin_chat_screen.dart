@@ -52,8 +52,6 @@ class AdminChatListScreen extends StatelessWidget {
                       Text(n, style: t(14.5, w: FontWeight.w800)),
                       const SizedBox(height: 2),
                       Text(preview,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                           style: t(12.5, color: unread > 0 ? C.ink : C.muted, w: unread > 0 ? FontWeight.w700 : FontWeight.w500)),
                     ]),
                   ),

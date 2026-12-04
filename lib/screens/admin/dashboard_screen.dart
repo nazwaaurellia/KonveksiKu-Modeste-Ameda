@@ -62,7 +62,7 @@ class DashboardScreen extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(title, style: t(13.5, w: FontWeight.w800)),
               const SizedBox(height: 1),
-              Text(sub, style: t(12, color: C.muted), maxLines: 1, overflow: TextOverflow.ellipsis),
+              Text(sub, style: t(12, color: C.muted)),
             ]),
           ),
           const SizedBox(width: 8),
@@ -156,7 +156,7 @@ class DashboardScreen extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(kShop.name, style: t(16, w: FontWeight.w800), maxLines: 1, overflow: TextOverflow.ellipsis),
+                Text(kShop.name, style: t(16, w: FontWeight.w800)),
                 Text('${kDayLong[today.weekday - 1]}, ${today.day} ${kMonths[today.month - 1]} ${today.year}', style: t(12, color: C.muted)),
               ]),
             ),

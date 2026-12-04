@@ -67,7 +67,7 @@ class _OrderListScreenState extends State<OrderListScreen> {
               child: Text('PERLU TINDAKAN', style: t(10.5, color: C.brown, w: FontWeight.w800).copyWith(letterSpacing: 1.1)),
             ),
           Row(children: [
-            Expanded(child: Text(o.title, style: t(16, w: FontWeight.w800), maxLines: 1, overflow: TextOverflow.ellipsis)),
+            Expanded(child: Text(o.title, style: t(16, w: FontWeight.w800))),
             const Icon(Icons.chevron_right, color: C.ink),
           ]),
           const SizedBox(height: 2),

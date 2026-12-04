@@ -63,8 +63,11 @@ class DesignReviewScreen extends StatelessWidget {
             ),
             Box(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Label('Catatan pelanggan'),
-                Text(o.note.isEmpty ? '-' : o.note, style: t(12)),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text('CATATAN PELANGGAN', style: t(11, color: C.brown, w: FontWeight.w800).copyWith(letterSpacing: 1.2)),
+                ),
+                Text(o.note.isEmpty ? '-' : o.note, style: t(12.5)),
               ]),
             ),
           ],

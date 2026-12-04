@@ -263,8 +263,6 @@ class _PaymentScreenState extends State<PaymentScreen> {
                     ),
                   ),
                 Text(proof != null ? '✓ $proof' : 'Unggah bukti pembayaran',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                     style: t(15, w: FontWeight.w800, color: proof != null ? C.green : C.ink)),
                 const SizedBox(height: 4),
                 Text(proof != null ? 'Ketuk untuk mengganti berkas' : 'Admin memverifikasi maksimal 1 jam', style: t(13, color: C.muted)),

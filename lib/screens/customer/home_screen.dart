@@ -43,10 +43,10 @@ class HomeScreen extends StatelessWidget {
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('Lacak Pesanan Anda', style: t(17.5, w: FontWeight.w800), maxLines: 1, overflow: TextOverflow.ellipsis),
+                    Text('Lacak Pesanan Anda', style: t(17.5, w: FontWeight.w800)),
                     const SizedBox(height: 2),
                     Text(o == null ? 'Pesanan kamu akan muncul di sini' : '${o.title} · ${o.label}',
-                        style: t(12, color: C.muted), maxLines: 1, overflow: TextOverflow.ellipsis),
+                        style: t(12, color: C.muted)),
                   ]),
                 ),
               ]),
@@ -90,10 +90,10 @@ class _ServiceCard extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           ServiceImage(s),
           const SizedBox(height: 12),
-          Text(s.title, style: t(16, w: FontWeight.w800), maxLines: 1, overflow: TextOverflow.ellipsis),
+          Text(s.title, style: t(16, w: FontWeight.w800)),
           const SizedBox(height: 2),
           Expanded(
-            child: Text(s.sub, style: t(12, color: C.muted).copyWith(height: 1.45), maxLines: 2, overflow: TextOverflow.ellipsis),
+            child: Text(s.sub, style: t(12, color: C.muted).copyWith(height: 1.45)),
           ),
           const SizedBox(height: 10),
           Btn('Pesan', onTap, compact: true),

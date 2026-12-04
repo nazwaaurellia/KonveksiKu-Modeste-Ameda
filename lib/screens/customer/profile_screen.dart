@@ -64,8 +64,8 @@ class ProfileScreen extends StatelessWidget {
             const SizedBox(width: 14),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(s.userName, style: t(15, w: FontWeight.w800), maxLines: 1, overflow: TextOverflow.ellipsis),
-                Text(s.userEmail, style: t(12, color: C.muted), maxLines: 1, overflow: TextOverflow.ellipsis),
+                Text(s.userName, style: t(15, w: FontWeight.w800)),
+                Text(s.userEmail, style: t(12, color: C.muted)),
               ]),
             ),
             OutlinedButton(
