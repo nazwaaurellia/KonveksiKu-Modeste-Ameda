@@ -135,6 +135,7 @@ class _NewOrderStep2ScreenState extends State<NewOrderStep2Screen> {
       );
 
   void _next() {
+    if (d.kind == 'bordir' && d.threads.isEmpty) return toast(context, 'Pilih warna benang dulu');
     go(context, const PaymentScreen());
   }
 

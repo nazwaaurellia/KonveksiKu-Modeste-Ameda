@@ -286,9 +286,9 @@ class OrderDraft {
   // Berkas yang diunggah tetap ada saat pelanggan bolak-balik antar langkah.
   String? designName, bordirName;
   Uint8List? designBytes, bordirBytes;
-  Set<String> colors = {'Hitam', 'Merah'};
+  Set<String> colors = {}; // dipilih pelanggan; tidak ada yang tercentang di awal
   Set<String> positions = {};
-  Set<String> threads = {'Hitam', 'Kuning'};
+  Set<String> threads = {}; // warna benang dipilih pelanggan
   /// Pilihan tunggal lain: finishing, motif, closure, stripes, logoTech, bordirType.
   final Map<String, String> opt = {};
   /// warna -> ukuran -> jumlah
@@ -335,14 +335,10 @@ class OrderDraft {
   void initKind() {
     const bs = {'jahit': '8 cm', 'bordir': '8 cm', 'topi': '6 cm', 'hijab': '3 cm', 'kaoskaki': '3 cm', 'dasi': '5 cm'};
     const fb = {'jahit': 'Polyester', 'topi': 'Drill', 'dasi': 'Polyester', 'hijab': 'Voal', 'kaoskaki': 'Katun + spandex'};
-    const col = {
-      'hijab': {'Maroon', 'Biru dongker'},
-      'kaoskaki': {'Hitam', 'Biru dongker'},
-      'dasi': {'Biru dongker', 'Maroon'},
-    };
     bsize = bs[kind] ?? '8 cm';
     fabric = fb[kind] ?? 'Polyester';
-    colors = {...(col[kind] ?? {'Hitam', 'Merah'})};
+    colors = {};
+    threads = {};
     positions = {};
     sizes.clear();
     extraSizes.clear();

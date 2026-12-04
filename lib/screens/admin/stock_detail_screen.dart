@@ -53,11 +53,6 @@ class StockDetailScreen extends StatelessWidget {
                 ]),
               ]),
             ),
-            Box(
-              color: const Color(0xFFFBEFD5),
-              child: Text('Stok hanya berubah lewat Stok masuk, Stok keluar, atau Koreksi yang dicatat admin. Setiap perubahan tersimpan di riwayat.',
-                  style: t(12.5, color: C.muted).copyWith(height: 1.45)),
-            ),
             const SectionRow('Pengaturan'),
             Box(
               child: Column(children: [
