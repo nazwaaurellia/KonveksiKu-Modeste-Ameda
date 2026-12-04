@@ -32,13 +32,16 @@ class DesignReviewScreen extends StatelessWidget {
             const SizedBox(height: 10),
             Box(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Label('Spesifikasi'),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text('SPESIFIKASI', style: t(11, color: C.brown, w: FontWeight.w800).copyWith(letterSpacing: 1.2)),
+                ),
                 for (final r in [
                   ['Layanan', o.service],
                   ['Produk', o.product],
                   ['Kain', o.fabric],
                   ['Warna', o.colors],
-                  ['Ukuran baju', o.size],
+                  if (o.sizeText.isNotEmpty) [o.kind == 'jahit' ? 'Ukuran baju' : 'Ukuran', o.sizeText],
                   ['Ukuran bordir', o.bsize],
                 ])
                   Padding(

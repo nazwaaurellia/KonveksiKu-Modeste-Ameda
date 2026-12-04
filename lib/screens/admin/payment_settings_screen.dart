@@ -44,16 +44,23 @@ class _PaymentSettingsScreenState extends State<PaymentSettingsScreen> {
         last: last,
         onTap: () => _editNumber(m, key),
         chevron: false,
-        trailing: Switch(
-          value: on.contains(key),
+        dense: true,
+        trailing: _sw(on.contains(key), (v) {
+          v ? on.add(key) : on.remove(key);
+          _changed();
+        }),
+      );
+
+  Widget _sw(bool v, ValueChanged<bool> onChanged) => Transform.scale(
+        scale: .78,
+        child: Switch(
+          value: v,
+          onChanged: onChanged,
           activeColor: Colors.white,
           activeTrackColor: C.green,
           inactiveThumbColor: Colors.white,
           inactiveTrackColor: const Color(0xFFD9C9A3),
-          onChanged: (v) {
-            v ? on.add(key) : on.remove(key);
-            _changed();
-          },
+          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),
       );
 
@@ -72,7 +79,7 @@ class _PaymentSettingsScreenState extends State<PaymentSettingsScreen> {
     final wallets = kPay.wallets.keys.toList();
     return Screen(title: 'Metode pembayaran', back: true, children: [
       Box(
-        child: SettingRow('Atas nama', sub: kPay.holder, last: true, onTap: () async {
+        child: SettingRow('Atas nama', sub: kPay.holder, last: true, dense: true, onTap: () async {
           final v = await askText(context, 'Atas nama', 'Nama pemilik rekening', initial: kPay.holder);
           if (v != null && v.isNotEmpty) {
             kPay.holder = v;
@@ -86,21 +93,14 @@ class _PaymentSettingsScreenState extends State<PaymentSettingsScreen> {
       const SectionRow('QRIS'),
       Box(
         child: Column(children: [
-          SettingRow('QRIS', sub: kPay.qrisBytes == null ? 'Memakai gambar bawaan' : 'Memakai gambar yang kamu unggah', chevron: false,
-              trailing: Switch(
-                value: kPay.qrisOn,
-                activeColor: Colors.white,
-                activeTrackColor: C.green,
-                inactiveThumbColor: Colors.white,
-                inactiveTrackColor: const Color(0xFFD9C9A3),
-                onChanged: (v) {
-                  kPay.qrisOn = v;
-                  _changed();
-                },
-              )),
-          SettingRow('Ganti gambar QRIS', sub: 'Unggah kode QR dari bank atau penyedia QRIS', onTap: _pickQris, last: kPay.qrisBytes == null),
+          SettingRow('QRIS', sub: kPay.qrisBytes == null ? 'Memakai gambar bawaan' : 'Memakai gambar yang kamu unggah', chevron: false, dense: true,
+              trailing: _sw(kPay.qrisOn, (v) {
+                kPay.qrisOn = v;
+                _changed();
+              })),
+          SettingRow('Ganti gambar QRIS', sub: 'Unggah kode QR dari bank atau penyedia QRIS', dense: true, onTap: _pickQris, last: kPay.qrisBytes == null),
           if (kPay.qrisBytes != null)
-            SettingRow('Pakai gambar bawaan', onTap: () {
+            SettingRow('Pakai gambar bawaan', dense: true, onTap: () {
               kPay.qrisBytes = null;
               _changed();
             }, last: true),

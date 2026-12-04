@@ -111,6 +111,14 @@ class Order {
   String bahanSub, jahitSub, bordirSub;
   /// Rincian bahan per ukuran (kosong untuk pesanan lama / bahan sendiri).
   List<BahanRow> bahanRows;
+  String positions, threads; // letak bordir dan warna benang (teks)
+  String payMethod; // metode pembayaran DP, mis. "Transfer bank BRI"
+  String? proofName;
+  Uint8List? proofBytes; // bukti transfer dari pelanggan
+  /// Foto progress per tahap (indeks pada [steps]); bisa di tahap mana saja.
+  final Map<int, List<Uint8List>> photosByStage = {};
+  List<Uint8List> get photos => [for (final e in photosByStage.entries) ...e.value];
+  String sizeText; // ukuran yang dipesan, mis. "M, L, XL"
 
   Order({
     required this.id,
@@ -142,6 +150,10 @@ class Order {
     this.jahitSub = '',
     this.bordirSub = '',
     this.bahanRows = const [],
+    this.positions = '',
+    this.threads = '',
+    this.payMethod = 'Transfer bank',
+    this.sizeText = '',
   });
 
   int get total => bahanRows.isEmpty ? qty * unit : bahanRows.fold<int>(0, (a, r) => a + r.amount) + (jahitUnit + bordirUnit) * qty;
@@ -241,13 +253,28 @@ class Order {
       ];
 }
 
+/// Satu catatan perubahan stok (masuk, keluar, atau koreksi).
+class StockMove {
+  final DateTime at;
+  final String kind, reason;
+  final int delta, after;
+  const StockMove(this.at, this.kind, this.reason, this.delta, this.after);
+}
+
+/// Barang di gudang: kain, benang bordir, atau aksesori. Stok hanya berubah lewat catatan.
 class StockItem {
-  final String name, cat, unit;
-  final Color color;
-  final int max;
-  int qty;
-  StockItem(this.name, this.cat, this.color, this.qty, this.max, this.unit);
-  bool get low => qty <= 3;
+  String name, cat, unit;
+  int qty, min;
+  bool notify; // ingatkan admin saat menipis
+  final List<StockMove> history = [];
+  StockItem(this.name, this.cat, this.unit, this.qty, this.min, {this.notify = true});
+  /// Belum pernah distok (jumlah 0 dan tanpa batas minimum), mis. bahan yang baru ada di daftar harga.
+  bool get untracked => qty <= 0 && min <= 0;
+  bool get empty => qty <= 0 && min > 0;
+  bool get low => qty < min; // termasuk habis
+  String get status => untracked ? 'Belum ada stok' : (empty ? 'Habis' : (low ? 'Menipis' : 'Aman'));
+  /// Isi bar: batas minimum berada di tengah bar.
+  double get ratio => min <= 0 ? 1 : (qty / (min * 2)).clamp(0.0, 1.0).toDouble();
 }
 
 /// Isian form pemesanan pelanggan (belum jadi pesanan sampai dikirim).
@@ -356,24 +383,34 @@ List<Notif> _seedNotifs() {
   final n = DateTime.now();
   DateTime at(int daysAgo, int h, int m) => DateTime(n.year, n.month, n.day, h, m).subtract(Duration(days: daysAgo));
   return [
-    Notif('Pesanan siap diambil', 'Tas seminar (#BK-0138) sudah selesai. Silakan ambil di toko.', at(0, 9, 20), NKind.ready, orderId: 'BK-0138'),
+    Notif('Pesanan siap diambil', 'Topi Komite (#BK-0131) sudah selesai. Silakan ambil di toko.', at(0, 9, 20), NKind.ready, orderId: 'BK-0131'),
     Notif('Foto progress baru', 'Operator Wawa mengirim 3 foto untuk Seragam PKK.', at(0, 8, 45), NKind.photo, orderId: 'BK-0142'),
     Notif('Balasan dari admin', 'Halo! Bordirnya sedang berjalan, estimasi selesai 18 Nov.', at(0, 8, 40), NKind.chat, orderId: 'BK-0142'),
     Notif('Tahap berganti: Dibordir', 'Seragam PKK (#BK-0142) sekarang dalam tahap Dibordir.', at(1, 15, 10), NKind.stage, orderId: 'BK-0142', read: true),
-    Notif('DP terverifikasi', 'Topi komunitas (#BK-0141) mulai diproses.', at(7, 10, 0), NKind.dp, orderId: 'BK-0141', read: true),
-    Notif('Bukti transfer kurang jelas', 'Topi komunitas (#BK-0141): foto bukti buram, silakan kirim ulang.', at(8, 14, 30), NKind.warn, orderId: 'BK-0141', read: true),
+    Notif('DP terverifikasi', 'Dasi Karyawan (#BK-0147) mulai diproses.', at(7, 10, 0), NKind.dp, orderId: 'BK-0147', read: true),
+    Notif('Bukti transfer kurang jelas', 'Dasi Karyawan (#BK-0147): foto bukti buram, silakan kirim ulang.', at(8, 14, 30), NKind.warn, orderId: 'BK-0147', read: true),
     Notif('DP terverifikasi', 'Pembayaran DP Rp 192.000 untuk Seragam PKK sudah diterima.', at(18, 11, 0), NKind.dp, orderId: 'BK-0142', read: true),
   ];
 }
 
 class AppStore extends ChangeNotifier {
-  AppStore._();
+  AppStore._() {
+    ensureFabricStock();
+  }
+
+  /// Setiap bahan di daftar harga punya baris stok (kosong sampai dicatat), supaya semua bahan bisa dicari.
+  void ensureFabricStock() {
+    for (final f in kPrices.fabricPerM.keys) {
+      final ada = stock.any((e) => e.cat == 'Kain' && (e.name.toLowerCase() == f.toLowerCase() || e.name.toLowerCase().startsWith('${f.toLowerCase()} ')));
+      if (!ada) stock.add(StockItem(f, 'Kain', 'm', 0, 0));
+    }
+  }
   static final AppStore I = AppStore._();
 
   String userName = 'Sari', userEmail = 'sari@email.com', userPhone = '';
   bool isAdmin = false;
   OrderDraft draft = OrderDraft();
-  int _next = 143;
+  int _next = 151;
   final List<Notif> notifs = _seedNotifs();
   /// Notifikasi untuk admin (DP masuk, chat, stok menipis). Dibuat saat pertama dibuka.
   late final List<Notif> adminNotifs = _seedAdmin();
@@ -453,21 +490,28 @@ class AppStore extends ChangeNotifier {
   final Map<String, String> _users = {};
 
   final List<Order> orders = [
-    Order(id: 'BK-0142', title: 'Seragam PKK', customer: 'Sari', product: 'Seragam', service: 'Bordir Saja', fabric: 'Bahan sendiri', detail: 'Dada kiri · 8 cm · benang hitam dan kuning', bordirUnit: 8000, bordirSub: 'Dada kiri · 8 cm', qty: 48, unit: 8000, status: St.dibordir, dpPaid: 192000, paidWeek: 4, operator: 'Wawa', created: '10 Nov', note: 'Logo di dada kiri, benang emas agak tebal.'),
-    Order(id: 'BK-0141', title: 'Topi komunitas', customer: 'Sari', product: 'Topi', service: 'Bordir Saja', fabric: 'Bahan sendiri', qty: 100, unit: 8000, status: St.menungguDp, created: '12 Nov'),
+    Order(id: 'BK-0150', title: 'Hijab Sekolah', customer: 'Rina', product: 'Hijab', qty: 60, unit: 55000, status: St.menungguVerifikasi, created: '27 Nov',
+        fabric: 'Voal', colors: 'Maroon, Biru dongker', detail: 'Voal · Maroon, Biru dongker', payMethod: 'Transfer bank BRI'),
+    Order(id: 'BK-0147', title: 'Dasi Karyawan', customer: 'Sari', product: 'Dasi', qty: 30, unit: 45000, status: St.menungguDesain, created: '20 Nov',
+        fabric: 'Polyester', colors: 'Biru dongker, Maroon', detail: 'Polyester · Biru dongker, Maroon', dpPaid: 675000, paidWeek: 3, payMethod: 'Transfer bank BRI'),
+    Order(id: 'BK-0142', title: 'Seragam PKK', customer: 'Sari', product: 'Seragam', service: 'Bordir Saja', fabric: 'Bahan sendiri', qty: 48, unit: 8000,
+        detail: 'Dada kiri · 8 cm · benang hitam dan kuning', bordirUnit: 8000, bordirSub: 'Dada kiri · 8 cm', positions: 'Dada kiri', threads: 'Hitam, kuning',
+        status: St.dibordir, dpPaid: 192000, paidWeek: 2, operator: 'Wawa', created: '10 Nov', note: 'Logo di dada kiri, benang emas.', payMethod: 'Transfer bank BRI'),
     Order(id: 'BK-0139', title: 'Jaket angkatan', customer: 'Sari', product: 'Jaket', qty: 30, unit: 90000, status: St.diambil, dpPaid: 2700000, paidWeek: 1, operator: 'Rina', created: '28 Okt'),
-    Order(id: 'BK-0138', title: 'Tas seminar', customer: 'Sari', product: 'Tas', qty: 60, unit: 60000, status: St.selesai, dpPaid: 1800000, paidWeek: 3, operator: 'Wawa', created: '5 Nov'),
+    Order(id: 'BK-0131', title: 'Topi Komite', customer: 'Sari', product: 'Topi', qty: 100, unit: 27000, status: St.selesai, dpPaid: 2700000, paidWeek: 3, operator: 'Wawa', created: '2 Nov',
+        fabric: 'Drill', colors: 'Hitam', detail: 'Drill · Hitam', payMethod: 'Transfer bank BRI'),
   ];
 
   final List<StockItem> stock = [
-    StockItem('Hitam', 'Benang', const Color(0xFF2B1D0E), 3, 20, 'kon'),
-    StockItem('Putih', 'Benang', Colors.white, 14, 20, 'kon'),
-    StockItem('Merah', 'Benang', const Color(0xFFC0392B), 9, 20, 'kon'),
-    StockItem('Emas', 'Benang', const Color(0xFFD4A82A), 6, 20, 'kon'),
-    StockItem('Drill', 'Kain', const Color(0xFF8B6B3E), 12, 30, 'roll'),
-    StockItem('Katun', 'Kain', const Color(0xFFD9C9A3), 20, 30, 'roll'),
-    StockItem('Jarum no. 14', 'Jarum', Colors.blueGrey, 40, 60, 'pak'),
-    StockItem('Kancing', 'Aksesori', Colors.brown, 200, 300, 'pak'),
+    StockItem('Drill hitam', 'Kain', 'm', 12, 30),
+    StockItem('Polyester biru dongker', 'Kain', 'm', 38, 30),
+    StockItem('Voal maroon', 'Kain', 'm', 0, 20),
+    StockItem('Satin biru dongker', 'Kain', 'm', 25, 20),
+    StockItem('Benang hitam', 'Benang bordir', 'cone', 6, 5),
+    StockItem('Benang kuning', 'Benang bordir', 'cone', 2, 4),
+    StockItem('Benang emas', 'Benang bordir', 'cone', 1, 3),
+    StockItem('Strap logam topi', 'Aksesori', 'pcs', 150, 100),
+    StockItem('Label etiket', 'Aksesori', 'pcs', 400, 200),
   ];
 
   // ---------- Akun ----------
@@ -530,7 +574,7 @@ class AppStore extends ChangeNotifier {
 
   String _newId() => 'BK-${(_next++).toString().padLeft(4, '0')}';
 
-  Order submitDraft({required bool proof}) {
+  Order submitDraft({required bool proof, String? method, String? proofName, Uint8List? proofBytes}) {
     final d = draft;
     final o = Order(
       id: _newId(),
@@ -557,9 +601,15 @@ class AppStore extends ChangeNotifier {
       detail: d.kind == 'bordir'
           ? '${d.positions.join(', ')} · ${d.bsize} · benang ${d.threads.join(' dan ').toLowerCase()}'
           : '${d.fabric} · ${d.colors.join(', ')}${d.withBordir ? ' · bordir ${d.bsize} (${d.positions.join(', ')})' : ''}',
+      positions: d.positions.join(', '),
+      sizeText: d.kind == 'bordir' ? '' : d.colors.expand((c) => (d.sizes[c] ?? const <String, int>{}).entries.where((e) => e.value > 0).map((e) => e.key)).toSet().join(', '),
+      threads: d.threads.join(', ').toLowerCase(),
+      payMethod: method ?? 'Transfer bank',
       status: proof ? St.menungguVerifikasi : St.menungguDp,
       created: _today(),
     );
+    o.proofName = proofName;
+    o.proofBytes = proofBytes;
     orders.insert(0, o);
     draft = OrderDraft();
     if (proof) _adminNote(NKind.dp, 'DP masuk', '${o.customer} mengirim bukti DP untuk ${o.title} (#${o.id}).', o.id);
@@ -569,8 +619,11 @@ class AppStore extends ChangeNotifier {
     return o;
   }
 
-  void sendProof(Order o) {
+  void sendProof(Order o, {String? method, String? proofName, Uint8List? proofBytes}) {
     o.status = St.menungguVerifikasi;
+    if (method != null) o.payMethod = method;
+    o.proofName = proofName;
+    o.proofBytes = proofBytes;
     _adminNote(NKind.dp, 'DP masuk', '${o.customer} mengirim bukti DP untuk ${o.title} (#${o.id}).', o.id);
     _note(o, NKind.dp, 'Bukti pembayaran terkirim', '${o.title} (#${o.id}): admin akan memverifikasi maksimal 1 jam.');
     notifyListeners();
@@ -585,12 +638,62 @@ class AppStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Tolak bukti DP: pelanggan diminta mengirim ulang.
+  void rejectDp(Order o, String reason) {
+    o.status = St.menungguDp;
+    _note(o, NKind.warn, 'Bukti transfer ditolak', '${o.title} (#${o.id}): ${reason.isEmpty ? 'bukti kurang jelas, silakan kirim ulang.' : reason}');
+    notifyListeners();
+  }
+
+  /// Pindah ke tahap [idx] (indeks pada Order.steps). Hanya untuk tahap setelah verifikasi DP.
+  void setStage(Order o, int idx, {String note = '', bool notify = true}) {
+    final base = o.kind == 'bordir' ? 4 : 3;
+    final n = o.stepCount;
+    if (idx >= n - 2) {
+      o.status = St.selesai;
+    } else if (idx >= base) {
+      o.status = St.dibordir;
+      o.prodStage = idx - base;
+    } else {
+      o.status = St.menungguDesain;
+    }
+    if (o.operator == '-') o.operator = 'Wawa';
+    if (notify) {
+      final extra = note.trim().isEmpty ? '' : ' ${note.trim()}';
+      if (o.status == St.selesai) {
+        _note(o, NKind.ready, 'Pesanan siap diambil', '${o.title} (#${o.id}) sudah selesai. Silakan ambil di toko.$extra');
+      } else {
+        _note(o, NKind.stage, 'Tahap berganti: ${o.steps[o.step.clamp(0, n - 1)]}', '${o.title} (#${o.id}) sekarang dalam tahap ${o.steps[o.step.clamp(0, n - 1)]}.$extra');
+      }
+    }
+    notifyListeners();
+  }
+
+  /// Tambah foto progress pada tahap [stage] (indeks pada Order.steps); kosong = tahap yang sedang berjalan.
+  void addPhotos(Order o, List<Uint8List> list, {int? stage, bool notify = true}) {
+    if (list.isEmpty) return;
+    final idx = (stage ?? o.step).clamp(0, o.stepCount - 1).toInt();
+    (o.photosByStage[idx] ??= []).addAll(list);
+    if (notify) {
+      _note(o, NKind.photo, 'Foto progress baru',
+          'Operator ${o.operator == '-' ? 'Wawa' : o.operator} mengirim ${list.length} foto di tahap ${o.steps[idx]} untuk ${o.title}.');
+    }
+    notifyListeners();
+  }
+
+  /// Tandai sisa pembayaran sudah diterima (pelunasan).
+  void markPaid(Order o) {
+    o.dpPaid = o.total;
+    _note(o, NKind.dp, 'Pembayaran lunas', '${o.title} (#${o.id}): pembayaran sudah lunas. Terima kasih.');
+    notifyListeners();
+  }
+
   void approveDesign(Order o) {
     o.revisi = false;
     o.operator = 'Wawa';
     o.prodStage = 0;
     o.status = St.dibordir;
-    _use('Emas');
+    _consumeStock(o);
     _note(o, NKind.stage, 'Tahap berganti: ${o.prodSteps[0]}', '${o.title} (#${o.id}) sekarang dalam tahap ${o.prodSteps[0]}.');
     notifyListeners();
   }
@@ -645,16 +748,86 @@ class AppStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  void adjustStock(StockItem s, int delta) {
-    final wasLow = s.low;
-    s.qty = (s.qty + delta).clamp(0, s.max).toInt();
-    if (s.low && !wasLow) _adminNote(NKind.warn, 'Stok menipis', '${s.name} tersisa ${s.qty} ${s.unit}.');
+  // ---------- Stok: semua perubahan dicatat di riwayat ----------
+  void _log(StockItem i, String kind, int delta, String reason) =>
+      i.history.insert(0, StockMove(DateTime.now(), kind, reason, delta, i.qty));
+
+  void _alertStock(StockItem i, bool wasLow) {
+    if (i.notify && i.low && !wasLow) {
+      _adminNote(NKind.warn, i.empty ? 'Stok habis' : 'Stok menipis', i.empty ? '${i.name} habis.' : '${i.name} tersisa ${i.qty} ${i.unit}.');
+    }
+  }
+
+  void stockIn(StockItem i, int n, String reason) {
+    if (n <= 0) return;
+    i.qty += n;
+    _log(i, 'Stok masuk', n, reason);
     notifyListeners();
   }
 
-  void _use(String name) {
-    for (final s in stock) {
-      if (s.cat == 'Benang' && s.name == name) s.qty = (s.qty - 1).clamp(0, s.max).toInt();
+  void stockOut(StockItem i, int n, String reason, {bool refresh = true}) {
+    if (n <= 0) return;
+    final wasLow = i.low;
+    final used = n > i.qty ? i.qty : n;
+    i.qty -= used;
+    _log(i, 'Stok keluar', -used, reason);
+    _alertStock(i, wasLow);
+    if (refresh) notifyListeners();
+  }
+
+  /// Koreksi: samakan stok dengan hasil hitung fisik.
+  void stockCorrect(StockItem i, int newQty, String reason) {
+    final wasLow = i.low;
+    final delta = newQty - i.qty;
+    if (delta == 0) return;
+    i.qty = newQty < 0 ? 0 : newQty;
+    _log(i, 'Koreksi', delta, reason);
+    _alertStock(i, wasLow);
+    notifyListeners();
+  }
+
+  void setStockMin(StockItem i, int v) {
+    i.min = v < 0 ? 0 : v;
+    notifyListeners();
+  }
+
+  void setStockNotify(StockItem i, bool v) {
+    i.notify = v;
+    notifyListeners();
+  }
+
+  StockItem addStockItem(String name, String cat, String unit, int qty, int min) {
+    final i = StockItem(name, cat, unit, qty, min);
+    if (qty > 0) i.history.add(StockMove(DateTime.now(), 'Stok masuk', 'Stok awal', qty, qty));
+    stock.add(i);
+    notifyListeners();
+    return i;
+  }
+
+  /// Saat produksi dimulai, kain dan benang yang dipakai pesanan dikurangi dari stok.
+  /// Kain: meter pesanan dibagi rata ke warna yang cocok. Benang (Bordir saja): 1 cone per 60 pcs.
+  void _consumeStock(Order o) {
+    final why = 'Dipakai pesanan #${o.id}';
+    if (o.kind != 'bordir' && o.bahanRows.isNotEmpty) {
+      final meters = o.bahanRows.fold<double>(0, (a, r) => a + r.qty * r.meters);
+      final cols = o.colors.split(',').map((e) => e.trim().toLowerCase()).where((e) => e.isNotEmpty).toList();
+      final items = stock
+          .where((e) => e.cat == 'Kain' && e.name.toLowerCase().contains(o.fabric.toLowerCase()) && (cols.isEmpty || cols.any((c) => e.name.toLowerCase().contains(c))))
+          .toList();
+      if (items.isNotEmpty) {
+        final per = (meters / items.length).ceil();
+        for (final i in items) {
+          stockOut(i, per, why, refresh: false);
+        }
+      }
+    }
+    if (o.kind == 'bordir' && o.threads.isNotEmpty) {
+      final cones = (o.qty / 60).ceil().clamp(1, 999).toInt();
+      for (final c in o.threads.split(',').map((e) => e.trim().toLowerCase()).where((e) => e.isNotEmpty)) {
+        for (final i in stock.where((e) => e.cat == 'Benang bordir' && e.name.toLowerCase() == 'benang $c')) {
+          stockOut(i, cones, why, refresh: false);
+        }
+      }
     }
   }
 

@@ -26,6 +26,21 @@ Widget saveAction(VoidCallback onTap) => SizedBox(
       ),
     );
 
+const kDayLong = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
+
+/// Tanggal pesanan dibuat (dari teks "10 Nov").
+DateTime? orderDate(Order o) {
+  final p = o.created.split(' ');
+  if (p.length != 2) return null;
+  final m = kMonths.indexOf(p[1]);
+  final d = int.tryParse(p[0]);
+  if (m < 0 || d == null) return null;
+  final now = DateTime.now();
+  var dt = DateTime(now.year, m + 1, d);
+  if (dt.isAfter(DateTime(now.year, now.month, now.day).add(const Duration(days: 1)))) dt = DateTime(now.year - 1, m + 1, d);
+  return dt;
+}
+
 int? parseNum(String s) => int.tryParse(s.replaceAll(RegExp(r'[^0-9]'), ''));
 
 /// Pelanggan yang pernah memesan, dikelompokkan dari daftar pesanan.
@@ -45,14 +60,14 @@ class SettingRow extends StatelessWidget {
   final String title;
   final String? sub, value;
   final VoidCallback? onTap;
-  final bool last, chevron;
+  final bool last, chevron, dense;
   final Widget? trailing, leading;
-  const SettingRow(this.title, {this.sub, this.value, this.onTap, this.last = false, this.chevron = true, this.trailing, this.leading, super.key});
+  const SettingRow(this.title, {this.sub, this.value, this.onTap, this.last = false, this.chevron = true, this.dense = false, this.trailing, this.leading, super.key});
   @override
   Widget build(BuildContext context) => InkWell(
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 14),
+          padding: EdgeInsets.symmetric(vertical: dense ? 8 : 14),
           decoration: BoxDecoration(border: last ? null : Border(bottom: BorderSide(color: C.sand))),
           child: Row(children: [
             if (leading != null) ...[leading!, const SizedBox(width: 14)],

@@ -48,6 +48,7 @@ class _PriceSettingsScreenState extends State<PriceSettingsScreen> {
       ..clear()
       ..addAll(bor);
     kPrices.bordirOther = other;
+    AppStore.I.ensureFabricStock();
     AppStore.I.refresh();
     toast(context, 'Harga disimpan. Pesanan baru memakai harga ini.');
   }

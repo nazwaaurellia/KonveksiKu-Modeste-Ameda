@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../../core/order_ui.dart';
 import '../../core/store.dart';
@@ -23,7 +24,8 @@ class TrackDetailScreen extends StatelessWidget {
 
   Widget _step(BuildContext context, Order o, int i) {
     final cur = i == o.step && o.status != St.diambil;
-    final photo = cur && o.status == St.dibordir; // foto progress ikut tahap produksi yang aktif
+    final running = cur && o.status == St.dibordir;
+    final ph = o.photosByStage[i] ?? const <Uint8List>[]; // foto progress di tahap ini (tahap mana saja)
     final last = o.stepCount - 1;
     final done = i < o.step;
     final info = o.timeline[i][1];
@@ -42,27 +44,28 @@ class TrackDetailScreen extends StatelessWidget {
     );
     final body = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(o.steps[i], style: t(15, w: (done || cur) ? FontWeight.w800 : FontWeight.w500, color: (done || cur) ? C.ink : C.muted)),
-      if (info.isNotEmpty || photo)
-        Text(photo ? 'Sedang berjalan · estimasi $est' : info, style: t(12, color: C.muted)),
-      if (photo) ...[
+      if (info.isNotEmpty || running)
+        Text(running ? 'Sedang berjalan · estimasi $est' : info, style: t(12, color: C.muted)),
+      if (ph.isNotEmpty) ...[
         const SizedBox(height: 12),
-        Row(children: [
-          for (var k = 0; k < 3; k++)
-            Expanded(
+        Wrap(spacing: 10, runSpacing: 10, children: [
+          for (final p in ph)
+            GestureDetector(
+              onTap: () => showDialog(
+                context: context,
+                builder: (_) => Dialog(backgroundColor: Colors.transparent, child: ClipRRect(borderRadius: BorderRadius.circular(16), child: Image.memory(p, fit: BoxFit.contain))),
+              ),
               child: Container(
-                height: 72,
-                margin: EdgeInsets.only(right: k < 2 ? 10 : 0),
+                width: 76,
+                height: 76,
+                clipBehavior: Clip.antiAlias,
                 decoration: BoxDecoration(color: const Color(0xFFEBDDBC), borderRadius: BorderRadius.circular(14)),
-                child: const Icon(Icons.image_outlined, color: C.brown),
+                child: Image.memory(p, fit: BoxFit.cover),
               ),
             ),
         ]),
-        const SizedBox(height: 10),
-        Row(children: [
-          Expanded(child: Text('Foto progress · dikirim operator ${o.operator}', style: t(12, color: C.muted))),
-          const SizedBox(width: 8),
-          OutChip('Lihat semua', () => toast(context, 'Belum ada foto lainnya')),
-        ]),
+        const SizedBox(height: 8),
+        Text('Foto progress · dikirim operator ${o.operator == '-' ? 'Wawa' : o.operator}', style: t(12, color: C.muted)),
       ],
     ]);
     return IntrinsicHeight(

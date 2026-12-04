@@ -175,25 +175,21 @@ class _ReportScreenState extends State<ReportScreen> {
         return Screen(
           title: 'Laporan pemasukan',
           back: true,
-          action: OutlinedButton.icon(
+          action: IconButton(
             onPressed: download,
-            icon: const Icon(Icons.file_download_outlined, size: 17, color: C.brown),
-            label: Text('Unduh', style: t(12.5, color: C.brown, w: FontWeight.w700)),
-            style: OutlinedButton.styleFrom(
-              side: const BorderSide(color: C.brown),
-              shape: const StadiumBorder(),
-              minimumSize: const Size(0, 34),
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-            ),
+            tooltip: 'Unduh',
+            visualDensity: VisualDensity.compact,
+            style: IconButton.styleFrom(side: const BorderSide(color: C.brown)),
+            icon: const Icon(Icons.file_download_outlined, size: 20, color: C.brown),
           ),
           children: [
-            Wrap(spacing: 8, runSpacing: 8, children: [
+            Wrap(spacing: 8, runSpacing: 6, children: [
               Choice('Minggu ini', period == _P.week, () => setState(() => period = _P.week)),
               Choice('Bulan ini', period == _P.month, () => setState(() => period = _P.month)),
               Choice('Tahun ini', period == _P.year, () => setState(() => period = _P.year)),
               Choice('Pilih tanggal', period == _P.custom, _pickRange),
             ]),
-            Padding(padding: const EdgeInsets.fromLTRB(2, 12, 0, 12), child: Text(rangeText, style: t(12.5, color: C.muted))),
+            Padding(padding: const EdgeInsets.fromLTRB(2, 4, 0, 12), child: Text(rangeText, style: t(12.5, color: C.muted))),
             Box(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('Total pemasukan', style: t(12.5, color: C.muted)),

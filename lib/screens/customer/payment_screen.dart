@@ -55,9 +55,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
     Order o;
     if (widget.order != null) {
       o = widget.order!;
-      if (!widget.remainder) s.sendProof(o);
+      if (!widget.remainder) s.sendProof(o, method: _methodLabel, proofName: proof, proofBytes: proofBytes);
     } else {
-      o = s.submitDraft(proof: true);
+      o = s.submitDraft(proof: true, method: _methodLabel, proofName: proof, proofBytes: proofBytes);
     }
     goReplaceAll(context, PaymentSentScreen(o, _methodLabel, amount, widget.remainder));
   }
@@ -143,7 +143,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
         Text(isW ? 'Kirim ke $name' : 'Transfer ke $name', style: t(13, color: C.muted)),
         const SizedBox(height: 8),
         Row(children: [
-          Expanded(child: Text(no, style: h(24))),
+          Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(no, maxLines: 1, style: h(24)))),
           SizedBox(
             width: 92,
             child: Btn('Salin', () {
