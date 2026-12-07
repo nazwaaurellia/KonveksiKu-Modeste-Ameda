@@ -55,7 +55,11 @@ class _PaymentScreenState extends State<PaymentScreen> {
     Order o;
     if (widget.order != null) {
       o = widget.order!;
-      if (!widget.remainder) s.sendProof(o, method: _methodLabel, proofName: proof, proofBytes: proofBytes);
+      if (widget.remainder) {
+        s.sendPayoff(o, method: _methodLabel, name: proof, bytes: proofBytes);
+      } else {
+        s.sendProof(o, method: _methodLabel, proofName: proof, proofBytes: proofBytes);
+      }
     } else {
       o = s.submitDraft(proof: true, method: _methodLabel, proofName: proof, proofBytes: proofBytes);
     }

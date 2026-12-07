@@ -4,6 +4,7 @@ import '../../core/order_ui.dart';
 import '../../core/store.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../../core/files.dart';
 import 'chat_screen.dart';
 import 'invoice_screen.dart';
 import 'payment_screen.dart';
@@ -88,7 +89,9 @@ class TrackDetailScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Live((context, s) {
         final o = order;
-        final ready = o.dpPaid > 0 && o.remaining > 0;
+        // Sisa pembayaran dibayar saat pesanan selesai, dan hanya satu bukti pelunasan yang menunggu admin.
+        final ready = o.status == St.selesai && o.dpPaid > 0 && o.remaining > 0 && !o.payoffPending;
+        final needRevision = o.revisi && o.status == St.menungguDesain;
         return Screen(
           title: 'Lacak pesanan',
           back: true,
@@ -104,6 +107,32 @@ class TrackDetailScreen extends StatelessWidget {
             Text(o.title, style: h(24)),
             const SizedBox(height: 4),
             Text('#${o.id} · ${o.qty} pcs · dibuat ${o.created}', style: t(12.5, color: C.muted)),
+            if (needRevision) ...[
+              const SizedBox(height: 14),
+              Box(
+                color: const Color(0xFFFBE4E1),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Desain perlu revisi', style: t(14, w: FontWeight.w800, color: const Color(0xFF9C2B22))),
+                  const SizedBox(height: 4),
+                  Text(o.revisiNote.isEmpty ? 'Admin meminta kamu mengirim desain yang baru.' : o.revisiNote, style: t(12.5).copyWith(height: 1.4)),
+                  const SizedBox(height: 12),
+                  Btn('Kirim desain revisi', () async {
+                    final f = await pickFile(ext: kDesignExt);
+                    if (f != null && context.mounted) {
+                      s.submitRevision(o, name: f.name, bytes: f.isImage ? f.bytes : null);
+                      toast(context, 'Desain revisi terkirim ke admin');
+                    }
+                  }, compact: true),
+                ]),
+              ),
+            ],
+            if (o.payoffPending) ...[
+              const SizedBox(height: 14),
+              Box(
+                color: const Color(0xFFFBEFD5),
+                child: Text('Bukti pelunasan sudah terkirim. Admin akan memverifikasinya, lalu pesananmu bisa diambil.', style: t(12.5).copyWith(height: 1.4)),
+              ),
+            ],
             const SizedBox(height: 14),
             Row(children: [
               Expanded(child: Text('${o.step} dari ${o.stepCount} tahap selesai', style: t(12.5, w: FontWeight.w800))),

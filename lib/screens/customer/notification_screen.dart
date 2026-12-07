@@ -88,7 +88,7 @@ class NotificationScreen extends StatelessWidget {
         final today = DateTime.now();
         final base = DateTime(today.year, today.month, today.day);
         int ago(Notif n) => base.difference(DateTime(n.at.year, n.at.month, n.at.day)).inDays;
-        final source = admin ? s.adminNotifs : s.notifs;
+        final source = admin ? s.adminNotifs : s.notifsOf(s.userName);
         final unread = source.where((x) => !x.read).length;
         final sorted = [...source]..sort((a, b) => b.at.compareTo(a.at));
         final groups = <String, List<Notif>>{'Hari ini': [], 'Kemarin': [], 'Lebih lama': []};

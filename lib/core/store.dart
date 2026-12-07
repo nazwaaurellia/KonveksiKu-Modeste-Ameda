@@ -119,6 +119,16 @@ class Order {
   final Map<int, List<Uint8List>> photosByStage = {};
   List<Uint8List> get photos => [for (final e in photosByStage.entries) ...e.value];
   String sizeText; // ukuran yang dipesan, mis. "M, L, XL"
+  // Berkas desain dari pelanggan (desain produk dan desain bordir)
+  String? designName, bordirName;
+  Uint8List? designBytes, bordirBytes;
+  String revisiNote = ''; // alasan admin meminta revisi desain
+  String bordirText = ''; // nama / teks yang mau dibordir
+  bool goodsReceived = false; // Bordir saja: barang sudah diterima di toko
+  bool stockUsed = false; // stok kain/benang sudah dikurangi untuk pesanan ini
+  bool payoffPending = false; // pelanggan sudah kirim bukti pelunasan, menunggu admin
+  String? payoffName;
+  Uint8List? payoffBytes;
 
   Order({
     required this.id,
@@ -356,8 +366,9 @@ class Notif {
   final DateTime at;
   final NKind kind;
   final String? orderId;
+  String? customer; // pemilik notifikasi (nama pelanggan)
   bool read;
-  Notif(this.title, this.body, this.at, this.kind, {this.orderId, this.read = false});
+  Notif(this.title, this.body, this.at, this.kind, {this.orderId, this.read = false, this.customer});
 }
 
 /// Satu pesan chat antara pelanggan dan admin.
@@ -378,7 +389,7 @@ class ChatMsg {
 List<Notif> _seedNotifs() {
   final n = DateTime.now();
   DateTime at(int daysAgo, int h, int m) => DateTime(n.year, n.month, n.day, h, m).subtract(Duration(days: daysAgo));
-  return [
+  final list = [
     Notif('Pesanan siap diambil', 'Topi Komite (#BK-0131) sudah selesai. Silakan ambil di toko.', at(0, 9, 20), NKind.ready, orderId: 'BK-0131'),
     Notif('Foto progress baru', 'Operator Wawa mengirim 3 foto untuk Seragam PKK.', at(0, 8, 45), NKind.photo, orderId: 'BK-0142'),
     Notif('Balasan dari admin', 'Halo! Bordirnya sedang berjalan, estimasi selesai 18 Nov.', at(0, 8, 40), NKind.chat, orderId: 'BK-0142'),
@@ -387,6 +398,10 @@ List<Notif> _seedNotifs() {
     Notif('Bukti transfer kurang jelas', 'Dasi Karyawan (#BK-0147): foto bukti buram, silakan kirim ulang.', at(8, 14, 30), NKind.warn, orderId: 'BK-0147', read: true),
     Notif('DP terverifikasi', 'Pembayaran DP Rp 192.000 untuk Seragam PKK sudah diterima.', at(18, 11, 0), NKind.dp, orderId: 'BK-0142', read: true),
   ];
+  for (final x in list) {
+    x.customer = 'Sari';
+  }
+  return list;
 }
 
 class AppStore extends ChangeNotifier {
@@ -435,11 +450,13 @@ class AppStore extends ChangeNotifier {
   /// Dipakai layar pengaturan admin setelah mengubah data bersama.
   void refresh() => notifyListeners();
 
-  int get unreadCount => notifs.where((x) => !x.read).length;
+  /// Notifikasi milik satu pelanggan.
+  List<Notif> notifsOf(String name) => notifs.where((x) => x.customer == name).toList();
+  int get unreadCount => notifsOf(userName).where((x) => !x.read).length;
 
+  /// Kirim notifikasi ke pemilik pesanan (siapa pun yang sedang masuk, termasuk saat admin yang bertindak).
   void _note(Order o, NKind k, String title, String body) {
-    if (o.customer != userName) return;
-    notifs.insert(0, Notif(title, body, DateTime.now(), k, orderId: o.id));
+    notifs.insert(0, Notif(title, body, DateTime.now(), k, orderId: o.id, customer: o.customer));
   }
 
   void markRead(Notif n) {
@@ -455,7 +472,7 @@ class AppStore extends ChangeNotifier {
     (chats[customer] ??= []).add(m);
     // Balasan admin juga muncul sebagai notifikasi di sisi pelanggan.
     if (m.fromAdmin) {
-      notifs.insert(0, Notif('Balasan dari admin', m.text.isNotEmpty ? m.text : (m.fileName ?? 'Berkas'), m.at, NKind.chat));
+      notifs.insert(0, Notif('Balasan dari admin', m.text.isNotEmpty ? m.text : (m.fileName ?? 'Berkas'), m.at, NKind.chat, customer: customer));
     }
     notifyListeners();
   }
@@ -606,6 +623,11 @@ class AppStore extends ChangeNotifier {
     );
     o.proofName = proofName;
     o.proofBytes = proofBytes;
+    o.bordirText = d.text.trim();
+    o.designName = d.designName;
+    o.designBytes = d.designBytes;
+    o.bordirName = d.bordirName;
+    o.bordirBytes = d.bordirBytes;
     orders.insert(0, o);
     draft = OrderDraft();
     if (proof) _adminNote(NKind.dp, 'DP masuk', '${o.customer} mengirim bukti DP untuk ${o.title} (#${o.id}).', o.id);
@@ -654,6 +676,7 @@ class AppStore extends ChangeNotifier {
       o.status = St.menungguDesain;
     }
     if (o.operator == '-') o.operator = 'Wawa';
+    if (o.status == St.dibordir || o.status == St.selesai) _consumeStock(o);
     if (notify) {
       final extra = note.trim().isEmpty ? '' : ' ${note.trim()}';
       if (o.status == St.selesai) {
@@ -680,6 +703,7 @@ class AppStore extends ChangeNotifier {
   /// Tandai sisa pembayaran sudah diterima (pelunasan).
   void markPaid(Order o) {
     o.dpPaid = o.total;
+    o.payoffPending = false;
     _note(o, NKind.dp, 'Pembayaran lunas', '${o.title} (#${o.id}): pembayaran sudah lunas. Terima kasih.');
     notifyListeners();
   }
@@ -688,15 +712,45 @@ class AppStore extends ChangeNotifier {
     o.revisi = false;
     o.operator = 'Wawa';
     o.prodStage = 0;
+    o.goodsReceived = true;
     o.status = St.dibordir;
     _consumeStock(o);
     _note(o, NKind.stage, 'Tahap berganti: ${o.prodSteps[0]}', '${o.title} (#${o.id}) sekarang dalam tahap ${o.prodSteps[0]}.');
     notifyListeners();
   }
 
-  void requestRevision(Order o) {
+  void requestRevision(Order o, [String reason = '']) {
     o.revisi = true;
-    _note(o, NKind.warn, 'Desain perlu revisi', '${o.title} (#${o.id}): admin meminta revisi desain.');
+    o.revisiNote = reason.trim();
+    _note(o, NKind.warn, 'Desain perlu revisi',
+        '${o.title} (#${o.id}): ${reason.trim().isEmpty ? 'admin meminta revisi desain.' : reason.trim()} Kirim desain baru lewat halaman Lacak.');
+    notifyListeners();
+  }
+
+  /// Pelanggan mengirim desain revisi: admin meninjau lagi.
+  void submitRevision(Order o, {required String name, Uint8List? bytes, bool bordir = false}) {
+    if (bordir) {
+      o.bordirName = name;
+      o.bordirBytes = bytes;
+    } else {
+      o.designName = name;
+      o.designBytes = bytes;
+    }
+    o.hasDesign = true;
+    o.revisi = false;
+    o.revisiNote = '';
+    _adminNote(NKind.photo, 'Desain revisi masuk', '${o.customer} mengirim desain baru untuk ${o.title} (#${o.id}).', o.id);
+    notifyListeners();
+  }
+
+  /// Pelanggan mengirim bukti pelunasan; admin yang mengonfirmasi lunas.
+  void sendPayoff(Order o, {String? method, String? name, Uint8List? bytes}) {
+    o.payoffPending = true;
+    o.payoffName = name;
+    o.payoffBytes = bytes;
+    if (method != null) o.payMethod = method;
+    _adminNote(NKind.dp, 'Pelunasan masuk', '${o.customer} mengirim bukti pelunasan untuk ${o.title} (#${o.id}).', o.id);
+    _note(o, NKind.dp, 'Bukti pelunasan terkirim', '${o.title} (#${o.id}): admin akan memverifikasi pelunasanmu.');
     notifyListeners();
   }
 
@@ -734,7 +788,9 @@ class AppStore extends ChangeNotifier {
       fabric: 'Bahan sendiri',
       bsize: bsize,
       qty: qty,
-      unit: kBordir[bsize] ?? 0,
+      unit: kPrices.bordir[bsize] ?? kPrices.bordirOther,
+      bordirUnit: kPrices.bordir[bsize] ?? kPrices.bordirOther,
+      bordirSub: bsize,
       status: St.menungguDesain,
       created: _today(),
       paidWeek: 4,
@@ -803,6 +859,8 @@ class AppStore extends ChangeNotifier {
   /// Saat produksi dimulai, kain dan benang yang dipakai pesanan dikurangi dari stok.
   /// Kain: meter pesanan dibagi rata ke warna yang cocok. Benang (Bordir saja): 1 cone per 60 pcs.
   void _consumeStock(Order o) {
+    if (o.stockUsed) return;
+    o.stockUsed = true;
     final why = 'Dipakai pesanan #${o.id}';
     if (o.kind != 'bordir' && o.bahanRows.isNotEmpty) {
       final meters = o.bahanRows.fold<double>(0, (a, r) => a + r.qty * r.meters);

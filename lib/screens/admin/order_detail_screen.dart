@@ -69,6 +69,7 @@ class OrderDetailScreen extends StatelessWidget {
             ('Posisi', o.positions.isEmpty ? '-' : o.positions),
             ('Ukuran bordir', o.bsize),
             ('Warna benang', _cap(o.threads)),
+            if (o.bordirText.isNotEmpty) ('Teks bordir', o.bordirText),
             ('Cara serah', 'Antar ke toko'),
           ] else ...[
             ('Bahan', o.fabric),
@@ -186,7 +187,23 @@ class OrderDetailScreen extends StatelessWidget {
                 ]),
                 const SizedBox(height: 6),
                 FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(rp(o.remaining), style: h(26))),
-                if (o.dpPaid > 0 && o.remaining > 0) ...[
+                if (o.payoffPending) ...[
+                  Divider(height: 24, color: C.sand),
+                  Text('Bukti pelunasan dari ${o.customer} · ${o.payMethod}', style: t(12.5, w: FontWeight.w800)),
+                  const SizedBox(height: 8),
+                  if (o.payoffBytes != null)
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: Container(color: const Color(0xFFF3EAD3), width: double.infinity, height: 200, child: Image.memory(o.payoffBytes!, fit: BoxFit.contain)),
+                    )
+                  else
+                    Text(o.payoffName != null ? 'Berkas: ${o.payoffName}' : 'Bukti belum bisa dipratinjau', style: t(12.5, color: C.muted)),
+                  const SizedBox(height: 12),
+                  Btn('Konfirmasi pelunasan', () {
+                    s.markPaid(o);
+                    toast(context, 'Pelunasan ${o.id} dikonfirmasi');
+                  }),
+                ] else if (o.dpPaid > 0 && o.remaining > 0) ...[
                   const SizedBox(height: 12),
                   Btn('Tandai lunas', () {
                     s.markPaid(o);

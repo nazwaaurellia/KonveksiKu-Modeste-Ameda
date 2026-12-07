@@ -135,7 +135,12 @@ class _NewOrderStep2ScreenState extends State<NewOrderStep2Screen> {
       );
 
   void _next() {
-    if (d.kind == 'bordir' && d.threads.isEmpty) return toast(context, 'Pilih warna benang dulu');
+    if (d.kind == 'bordir') {
+      if (d.threads.isEmpty) return toast(context, 'Pilih warna benang dulu');
+      if (d.bordirName == null && d.text.trim().isEmpty) return toast(context, 'Unggah desain bordir atau tulis teks yang mau dibordir');
+    } else if (d.withBordir && d.bordirName == null && d.note.trim().isEmpty) {
+      return toast(context, 'Unggah desain bordir atau jelaskan bordirnya di catatan');
+    }
     go(context, const PaymentScreen());
   }
 

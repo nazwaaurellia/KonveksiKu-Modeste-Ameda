@@ -38,6 +38,7 @@ class _OrderListScreenState extends State<OrderListScreen> {
   }
 
   (String, String, Color?) _pay(Order o) {
+    if (o.payoffPending) return ('Pelunasan menunggu dicek', rp(o.remaining), null);
     if (o.status == St.menungguVerifikasi) return ('DP menunggu dicek', rp(o.dp), null);
     if (o.status == St.menungguDp) return ('Menunggu DP', rp(o.dp), null);
     if (o.remaining <= 0) return ('Pembayaran', 'Lunas', C.green);
@@ -47,7 +48,7 @@ class _OrderListScreenState extends State<OrderListScreen> {
 
   Widget _card(BuildContext context, Order o) {
     final (left, right, rightColor) = _pay(o);
-    final urgent = o.status == St.menungguVerifikasi;
+    final urgent = o.status == St.menungguVerifikasi || o.payoffPending;
     final service = o.kind == 'bordir' ? 'Bordir saja' : 'Jahit';
     return GestureDetector(
       onTap: () => openAdminOrder(context, o),
@@ -100,7 +101,7 @@ class _OrderListScreenState extends State<OrderListScreen> {
           if (query.isEmpty) return true;
           return o.id.toLowerCase().contains(query) || o.customer.toLowerCase().contains(query) || o.title.toLowerCase().contains(query) || o.product.toLowerCase().contains(query);
         }).toList()
-          ..sort((a, b) => (b.status == St.menungguVerifikasi ? 1 : 0).compareTo(a.status == St.menungguVerifikasi ? 1 : 0));
+          ..sort((a, b) => ((b.status == St.menungguVerifikasi || b.payoffPending) ? 1 : 0).compareTo((a.status == St.menungguVerifikasi || a.payoffPending) ? 1 : 0));
         final active = s.orders.where((o) => o.status != St.diambil).length;
         return Screen(title: 'Pesanan', back: true, children: [
           PillField('Cari kode, pelanggan, atau produk', ctrl: q, search: true, onChanged: (_) => setState(() {})),

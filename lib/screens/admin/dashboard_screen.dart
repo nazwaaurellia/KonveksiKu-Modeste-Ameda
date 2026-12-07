@@ -120,6 +120,10 @@ class DashboardScreen extends StatelessWidget {
           rows.add((last) => _action(Icons.account_balance_wallet_outlined, const Color(0xFFF6EBD2), C.brown, 'Verifikasi DP',
               '${o.title} · ${o.customer} · ${rp(o.dp)}', 'Cek', () => go(context, VerifyDpScreen(o)), last: last));
         }
+        for (final o in s.orders.where((o) => o.payoffPending)) {
+          rows.add((last) => _action(Icons.account_balance_wallet_outlined, const Color(0xFFD9EBE2), C.green, 'Verifikasi pelunasan',
+              '${o.title} · ${o.customer} · ${rp(o.remaining)}', 'Cek', () => openAdminOrder(context, o), last: last));
+        }
         for (final c in unanswered) {
           final m = s.threadOf(c).last;
           rows.add((last) => _action(Icons.chat_bubble_outline, const Color(0xFFF6EBD2), C.brown, 'Chat baru dari $c',
