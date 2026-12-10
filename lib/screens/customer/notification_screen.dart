@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/files.dart';
+import '../../core/notif_sync.dart';
 import '../../core/store.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -37,7 +38,7 @@ class NotificationScreen extends StatelessWidget {
   }
 
   void _open(BuildContext context, AppStore s, Notif n) {
-    s.markRead(n);
+    NotifSync.markRead(n);
     final match = s.orders.where((o) => o.id == n.orderId);
     if (match.isNotEmpty) {
       admin ? openAdminOrder(context, match.first) : go(context, TrackDetailScreen(match.first));
@@ -101,12 +102,8 @@ class NotificationScreen extends StatelessWidget {
           back: true,
           action: unread > 0
               ? TextButton(
-                  onPressed: () {
-                    for (final n in source) {
-                      n.read = true;
-                    }
-                    s.refresh();
-                  }, child: Text('Tandai dibaca', style: t(12.5, color: C.brown, w: FontWeight.w700)))
+                  onPressed: () => NotifSync.markAll(source),
+                  child: Text('Tandai dibaca', style: t(12.5, color: C.brown, w: FontWeight.w700)))
               : null,
           children: [
             if (sorted.isEmpty)

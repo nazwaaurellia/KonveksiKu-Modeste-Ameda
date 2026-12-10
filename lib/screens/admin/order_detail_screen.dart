@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../core/api.dart';
+import '../../core/order_sync.dart';
 import '../../core/files.dart';
 import '../../core/order_ui.dart';
 import '../../core/store.dart';
@@ -199,22 +201,34 @@ class OrderDetailScreen extends StatelessWidget {
                   else
                     Text(o.payoffName != null ? 'Berkas: ${o.payoffName}' : 'Bukti belum bisa dipratinjau', style: t(12.5, color: C.muted)),
                   const SizedBox(height: 12),
-                  Btn('Konfirmasi pelunasan', () {
-                    s.markPaid(o);
-                    toast(context, 'Pelunasan ${o.id} dikonfirmasi');
+                  Btn('Konfirmasi pelunasan', () async {
+                    try {
+                      await OrderSync.markPaid(o);
+                      if (context.mounted) toast(context, 'Pelunasan ${o.id} dikonfirmasi');
+                    } on ApiException catch (e) {
+                      if (context.mounted) toast(context, e.message);
+                    }
                   }),
                 ] else if (o.dpPaid > 0 && o.remaining > 0) ...[
                   const SizedBox(height: 12),
-                  Btn('Tandai lunas', () {
-                    s.markPaid(o);
-                    toast(context, 'Pembayaran ${o.id} ditandai lunas');
+                  Btn('Tandai lunas', () async {
+                    try {
+                      await OrderSync.markPaid(o);
+                      if (context.mounted) toast(context, 'Pembayaran ${o.id} ditandai lunas');
+                    } on ApiException catch (e) {
+                      if (context.mounted) toast(context, e.message);
+                    }
                   }, light: true),
                 ],
                 if (o.status == St.selesai && o.remaining <= 0) ...[
                   const SizedBox(height: 12),
-                  Btn('Tandai sudah diambil', () {
-                    s.markPickedUp(o);
-                    toast(context, 'Pesanan ${o.id} sudah diambil');
+                  Btn('Tandai sudah diambil', () async {
+                    try {
+                      await OrderSync.markPickedUp(o);
+                      if (context.mounted) toast(context, 'Pesanan ${o.id} sudah diambil');
+                    } on ApiException catch (e) {
+                      if (context.mounted) toast(context, e.message);
+                    }
                   }, light: true),
                 ],
               ]),

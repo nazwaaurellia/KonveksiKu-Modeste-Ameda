@@ -166,7 +166,42 @@ class Order {
     this.sizeText = '',
   });
 
-  int get total => bahanRows.isEmpty ? qty * unit : bahanRows.fold<int>(0, (a, r) => a + r.amount) + (jahitUnit + bordirUnit) * qty;
+  /// Dari server (API). Jika diisi, dipakai apa adanya supaya angka sama persis dengan hitungan server.
+  int? serverTotal;
+  int apiId = 0; // id pesanan di database
+  List<Map<String, dynamic>> filesMeta = const [], paymentsMeta = const [];
+
+  /// Salin data yang bisa berubah dari [n] (hasil muat ulang dari server), tanpa mengganti objek ini.
+  void updateFrom(Order n) {
+    customer = n.customer;
+    status = n.status;
+    dpPaid = n.dpPaid;
+    paidWeek = n.paidWeek;
+    revisi = n.revisi;
+    hasDesign = n.hasDesign;
+    operator = n.operator;
+    detail = n.detail;
+    withBordir = n.withBordir;
+    prodStage = n.prodStage;
+    bahanUnit = n.bahanUnit;
+    jahitUnit = n.jahitUnit;
+    bordirUnit = n.bordirUnit;
+    bahanRows = n.bahanRows;
+    payMethod = n.payMethod;
+    bordirText = n.bordirText;
+    revisiNote = n.revisiNote;
+    goodsReceived = n.goodsReceived;
+    payoffPending = n.payoffPending;
+    serverTotal = n.serverTotal;
+    filesMeta = n.filesMeta;
+    paymentsMeta = n.paymentsMeta;
+    designName = n.designName;
+    bordirName = n.bordirName;
+    proofName = n.proofName;
+    payoffName = n.payoffName;
+  }
+
+  int get total => serverTotal ?? (bahanRows.isEmpty ? qty * unit : bahanRows.fold<int>(0, (a, r) => a + r.amount) + (jahitUnit + bordirUnit) * qty);
   int get dp => total ~/ 2;
   int get remaining => total - dpPaid;
   bool get isDone => status == St.selesai || status == St.diambil;
@@ -268,7 +303,9 @@ class StockMove {
   final DateTime at;
   final String kind, reason;
   final int delta, after;
-  const StockMove(this.at, this.kind, this.reason, this.delta, this.after);
+  final String note; // catatan (mis. untuk Rusak)
+  final String orderCode; // kode pesanan, untuk "Dipakai pesanan"
+  const StockMove(this.at, this.kind, this.reason, this.delta, this.after, {this.note = '', this.orderCode = ''});
 }
 
 /// Barang di gudang: kain, benang bordir, atau aksesori. Stok hanya berubah lewat catatan.
@@ -276,6 +313,8 @@ class StockItem {
   String name, cat, unit;
   int qty, min;
   bool notify; // ingatkan admin saat menipis
+  int apiId = 0; // id barang di database
+  bool historyLoaded = false;
   final List<StockMove> history = [];
   StockItem(this.name, this.cat, this.unit, this.qty, this.min, {this.notify = true});
   /// Belum pernah distok (jumlah 0 dan tanpa batas minimum), mis. bahan yang baru ada di daftar harga.
@@ -295,7 +334,8 @@ class OrderDraft {
   int itemQty = 0; // jumlah barang (khusus Bordir saja), diisi pelanggan
   // Berkas yang diunggah tetap ada saat pelanggan bolak-balik antar langkah.
   String? designName, bordirName;
-  Uint8List? designBytes, bordirBytes;
+  Uint8List? designBytes, bordirBytes; // pratinjau gambar (kosong untuk PDF)
+  Uint8List? designRaw, bordirRaw; // isi berkas apa adanya, untuk dikirim ke server
   Set<String> colors = {}; // dipilih pelanggan; tidak ada yang tercentang di awal
   Set<String> positions = {};
   Set<String> threads = {}; // warna benang dipilih pelanggan
@@ -368,6 +408,7 @@ class Notif {
   final String? orderId;
   String? customer; // pemilik notifikasi (nama pelanggan)
   bool read;
+  int id = 0; // id di database (0 = hanya lokal)
   Notif(this.title, this.body, this.at, this.kind, {this.orderId, this.read = false, this.customer});
 }
 
@@ -379,6 +420,7 @@ class ChatMsg {
   final String? fileName;
   final Uint8List? fileBytes;
   bool read; // sudah dibaca oleh penerima
+  int id = 0; // id di database
   ChatMsg(this.text, this.at, this.fromAdmin, {this.fileName, this.fileBytes, this.read = false});
   bool get isImage {
     final n = (fileName ?? '').toLowerCase();
@@ -386,56 +428,25 @@ class ChatMsg {
   }
 }
 
-List<Notif> _seedNotifs() {
-  final n = DateTime.now();
-  DateTime at(int daysAgo, int h, int m) => DateTime(n.year, n.month, n.day, h, m).subtract(Duration(days: daysAgo));
-  final list = [
-    Notif('Pesanan siap diambil', 'Topi Komite (#BK-0131) sudah selesai. Silakan ambil di toko.', at(0, 9, 20), NKind.ready, orderId: 'BK-0131'),
-    Notif('Foto progress baru', 'Operator Wawa mengirim 3 foto untuk Seragam PKK.', at(0, 8, 45), NKind.photo, orderId: 'BK-0142'),
-    Notif('Balasan dari admin', 'Halo! Bordirnya sedang berjalan, estimasi selesai 18 Nov.', at(0, 8, 40), NKind.chat, orderId: 'BK-0142'),
-    Notif('Tahap berganti: Dibordir', 'Seragam PKK (#BK-0142) sekarang dalam tahap Dibordir.', at(1, 15, 10), NKind.stage, orderId: 'BK-0142', read: true),
-    Notif('DP terverifikasi', 'Dasi Karyawan (#BK-0147) mulai diproses.', at(7, 10, 0), NKind.dp, orderId: 'BK-0147', read: true),
-    Notif('Bukti transfer kurang jelas', 'Dasi Karyawan (#BK-0147): foto bukti buram, silakan kirim ulang.', at(8, 14, 30), NKind.warn, orderId: 'BK-0147', read: true),
-    Notif('DP terverifikasi', 'Pembayaran DP Rp 192.000 untuk Seragam PKK sudah diterima.', at(18, 11, 0), NKind.dp, orderId: 'BK-0142', read: true),
-  ];
-  for (final x in list) {
-    x.customer = 'Sari';
-  }
-  return list;
-}
-
 class AppStore extends ChangeNotifier {
-  AppStore._() {
-    ensureFabricStock();
-  }
+  AppStore._();
 
-  /// Setiap bahan di daftar harga punya baris stok (kosong sampai dicatat), supaya semua bahan bisa dicari.
-  void ensureFabricStock() {
-    for (final f in kPrices.fabricPerM.keys) {
-      final ada = stock.any((e) => e.cat == 'Kain' && (e.name.toLowerCase() == f.toLowerCase() || e.name.toLowerCase().startsWith('${f.toLowerCase()} ')));
-      if (!ada) stock.add(StockItem(f, 'Kain', 'm', 0, 0));
-    }
-  }
+  /// Baris stok untuk setiap bahan dibuat oleh server, jadi di aplikasi tidak perlu apa-apa.
+  void ensureFabricStock() {}
   static final AppStore I = AppStore._();
 
   String userName = 'Sari', userEmail = 'sari@email.com', userPhone = '';
   bool isAdmin = false;
   OrderDraft draft = OrderDraft();
   int _next = 151;
-  final List<Notif> notifs = _seedNotifs();
-  /// Notifikasi untuk admin (DP masuk, chat, stok menipis). Dibuat saat pertama dibuka.
-  late final List<Notif> adminNotifs = _seedAdmin();
-  int get adminUnread => adminNotifs.where((x) => !x.read).length;
+  /// Notifikasi pelanggan yang sedang masuk. Diisi dari server (NotifSync.load).
+  final List<Notif> notifs = [];
+  /// Notifikasi untuk admin (DP masuk, chat, stok menipis). Diisi dari server.
+  final List<Notif> adminNotifs = [];
 
-  List<Notif> _seedAdmin() {
-    final n = DateTime.now();
-    return [
-      for (final o in orders.where((o) => o.status == St.menungguVerifikasi))
-        Notif('DP masuk', '${o.customer} mengirim bukti DP untuk ${o.title} (#${o.id}). Menunggu verifikasi.', n.subtract(const Duration(minutes: 20)), NKind.dp, orderId: o.id),
-      for (final i in stock.where((e) => e.low))
-        Notif('Stok menipis', '${i.name} tersisa ${i.qty} ${i.unit}.', n.subtract(const Duration(hours: 2)), NKind.warn),
-    ];
-  }
+  /// Ringkasan beranda admin dari server (GET /admin/dashboard). Kosong sampai dimuat.
+  Map<String, dynamic>? dash;
+  int get adminUnread => adminNotifs.where((x) => !x.read).length;
 
   void _adminNote(NKind k, String title, String body, [String? orderId]) {
     adminNotifs.insert(0, Notif(title, body, DateTime.now(), k, orderId: orderId));
@@ -479,12 +490,21 @@ class AppStore extends ChangeNotifier {
 
   /// Pesan yang belum dibaca penerimanya: admin membaca pesan pelanggan, pelanggan membaca pesan admin.
   int unreadChat(String customer, {required bool asAdmin}) =>
-      threadOf(customer).where((m) => !m.read && m.fromAdmin != asAdmin).length;
+      asAdmin && chatUnreadSrv.containsKey(customer)
+          ? chatUnreadSrv[customer]!
+          : threadOf(customer).where((m) => !m.read && m.fromAdmin != asAdmin).length;
 
-  int get adminChatUnread => chats.keys.fold<int>(0, (a, c) => a + unreadChat(c, asAdmin: true));
+  /// Jumlah pesan belum dibaca admin per pelanggan, dari server (daftar percakapan hanya memuat pesan terakhir).
+  final Map<String, int> chatUnreadSrv = {};
+
+  int get adminChatUnread => {...chats.keys, ...chatUnreadSrv.keys}.fold<int>(0, (a, c) => a + unreadChat(c, asAdmin: true));
 
   void markChatRead(String customer, {required bool asAdmin}) {
     var changed = false;
+    if (asAdmin && (chatUnreadSrv[customer] ?? 0) > 0) {
+      chatUnreadSrv[customer] = 0;
+      changed = true;
+    }
     for (final m in threadOf(customer)) {
       if (!m.read && m.fromAdmin != asAdmin) {
         m.read = true;
@@ -515,17 +535,8 @@ class AppStore extends ChangeNotifier {
         fabric: 'Drill', colors: 'Hitam', detail: 'Drill · Hitam', payMethod: 'Transfer bank BRI'),
   ];
 
-  final List<StockItem> stock = [
-    StockItem('Drill hitam', 'Kain', 'm', 12, 30),
-    StockItem('Polyester biru dongker', 'Kain', 'm', 38, 30),
-    StockItem('Voal maroon', 'Kain', 'm', 0, 20),
-    StockItem('Satin biru dongker', 'Kain', 'm', 25, 20),
-    StockItem('Benang hitam', 'Benang bordir', 'cone', 6, 5),
-    StockItem('Benang kuning', 'Benang bordir', 'cone', 2, 4),
-    StockItem('Benang emas', 'Benang bordir', 'cone', 1, 3),
-    StockItem('Strap logam topi', 'Aksesori', 'pcs', 150, 100),
-    StockItem('Label etiket', 'Aksesori', 'pcs', 400, 200),
-  ];
+  /// Diisi dari server (StockSync.load) setelah admin masuk.
+  final List<StockItem> stock = [];
 
   // ---------- Akun ----------
   void login(String email) {
@@ -819,12 +830,6 @@ class AppStore extends ChangeNotifier {
     }
   }
 
-  void stockIn(StockItem i, int n, String reason) {
-    if (n <= 0) return;
-    i.qty += n;
-    _log(i, 'Stok masuk', n, reason);
-    notifyListeners();
-  }
 
   void stockOut(StockItem i, int n, String reason, {bool refresh = true}) {
     if (n <= 0) return;
@@ -836,34 +841,9 @@ class AppStore extends ChangeNotifier {
     if (refresh) notifyListeners();
   }
 
-  /// Koreksi: samakan stok dengan hasil hitung fisik.
-  void stockCorrect(StockItem i, int newQty, String reason) {
-    final wasLow = i.low;
-    final delta = newQty - i.qty;
-    if (delta == 0) return;
-    i.qty = newQty < 0 ? 0 : newQty;
-    _log(i, 'Koreksi', delta, reason);
-    _alertStock(i, wasLow);
-    notifyListeners();
-  }
 
-  void setStockMin(StockItem i, int v) {
-    i.min = v < 0 ? 0 : v;
-    notifyListeners();
-  }
 
-  void setStockNotify(StockItem i, bool v) {
-    i.notify = v;
-    notifyListeners();
-  }
 
-  StockItem addStockItem(String name, String cat, String unit, int qty, int min) {
-    final i = StockItem(name, cat, unit, qty, min);
-    if (qty > 0) i.history.add(StockMove(DateTime.now(), 'Stok masuk', 'Stok awal', qty, qty));
-    stock.add(i);
-    notifyListeners();
-    return i;
-  }
 
   /// Saat produksi dimulai, kain dan benang yang dipakai pesanan dikurangi dari stok.
   /// Kain: meter pesanan dibagi rata ke warna yang cocok. Benang (Bordir saja): 1 cone per 60 pcs.

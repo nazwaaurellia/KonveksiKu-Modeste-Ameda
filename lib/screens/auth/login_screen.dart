@@ -1,7 +1,13 @@
 import 'package:flutter/material.dart';
 import '../../core/api.dart';
 import '../../core/auth_shell.dart';
+import '../../core/chat_sync.dart';
+import '../../core/notif_sync.dart';
+import '../../core/order_sync.dart';
+import '../../core/profile_sync.dart';
+import '../../core/report_sync.dart';
 import '../../core/settings_sync.dart';
+import '../../core/stock_sync.dart';
 import '../../core/store.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -37,8 +43,26 @@ class _LoginScreenState extends State<LoginScreen> {
       try {
         await SettingsSync.load(); // harga, info toko, pembayaran dari server
       } catch (_) {}
-      if (!mounted) return;
       final s = AppStore.I..applyUser(user);
+      await ProfileSync.loadAvatar(user); // foto profil akun ini (atau kosong)
+      ChatSync.reset(); // buang data chat dan notifikasi akun sebelumnya
+      Future<void> safe(Future<void> Function() f) async {
+        try {
+          await f();
+        } catch (_) {}
+      }
+      // pelanggan: pesanan, chat, dan notifikasi miliknya; admin: semua pesanan, stok, percakapan, notifikasi admin
+      if (s.isAdmin) {
+        await safe(OrderSync.loadAll);
+        await safe(StockSync.load);
+        await safe(ChatSync.loadAdmin);
+        await safe(ReportSync.loadDashboard);
+      } else {
+        await safe(OrderSync.loadMine);
+        await safe(ChatSync.loadMine);
+      }
+      await safe(NotifSync.load);
+      if (!mounted) return;
       goReplaceAll(context, WelcomeScreen(next: s.isAdmin ? const AdminShell() : const CustomerShell()));
     } on ApiException catch (e) {
       if (mounted) toast(context, e.message);

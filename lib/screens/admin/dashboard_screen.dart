@@ -94,14 +94,25 @@ class DashboardScreen extends StatelessWidget {
         final mEnd = DateTime(now.year, now.month + 1, 0);
         final pStart = DateTime(now.year, now.month - 1, 1);
         final pEnd = DateTime(now.year, now.month, 0);
-        final income = _income(s, mStart, mEnd);
-        final prev = _income(s, pStart, pEnd);
-        final change = prev == 0 ? null : ((income - prev) / prev * 100).round();
-        final unpaid = s.orders.where((o) => o.status != St.diambil).fold<int>(0, (a, o) => a + (o.total - o.dpPaid));
-        final weeks = List<int>.filled(((mEnd.day - 1) ~/ 7) + 1, 0);
-        for (final o in s.orders) {
-          final d = orderDate(o);
-          if (d != null && !d.isBefore(mStart) && !d.isAfter(mEnd)) weeks[(d.day - 1) ~/ 7] += o.dpPaid;
+        // Angka pemasukan dari server (sudah memakai tanggal pesanan yang tepat). Sebelum dimuat, hitung dari daftar pesanan.
+        final d = s.dash;
+        final inc = d?['income'] is Map ? Map<String, dynamic>.from(d!['income'] as Map) : null;
+        int n0(dynamic v) => v is num ? v.toInt() : 0;
+        final income = inc != null ? n0(inc['month']) : _income(s, mStart, mEnd);
+        final prev = inc != null ? n0(inc['prev_month']) : _income(s, pStart, pEnd);
+        final int? change = inc != null ? (inc['change'] is num ? n0(inc['change']) : null) : (prev == 0 ? null : ((income - prev) / prev * 100).round());
+        final unpaid = inc != null
+            ? n0(inc['unpaid'])
+            : s.orders.where((o) => o.dpPaid > 0 && o.remaining > 0).fold<int>(0, (a, o) => a + o.remaining);
+        var weeks = <int>[
+          if (inc != null && inc['weeks'] is List) for (final w in inc['weeks'] as List) n0(w)
+        ];
+        if (weeks.isEmpty) {
+          weeks = List<int>.filled(((mEnd.day - 1) ~/ 7) + 1, 0);
+          for (final o in s.orders) {
+            final dt = orderDate(o);
+            if (dt != null && !dt.isBefore(mStart) && !dt.isAfter(mEnd)) weeks[(dt.day - 1) ~/ 7] += o.dpPaid;
+          }
         }
 
         final active = s.orders.where((o) => o.status != St.diambil).length;

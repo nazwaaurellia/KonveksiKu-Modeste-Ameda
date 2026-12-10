@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import '../../core/api.dart';
+import '../../core/profile_sync.dart';
 import '../../core/files.dart';
 import '../../core/store.dart';
 import '../../core/theme.dart';
@@ -17,6 +19,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   late final email = TextEditingController(text: s.userEmail);
   late final phone = TextEditingController(text: s.userPhone);
   Uint8List? photo; // foto baru (belum disimpan)
+  String photoName = 'foto.jpg';
+  bool busy = false;
 
   @override
   void dispose() {
@@ -28,52 +32,112 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   Future<void> _pick() async {
     final f = await pickFile(image: true);
-    if (f?.bytes != null) setState(() => photo = f!.bytes);
+    if (f?.bytes != null) {
+      setState(() {
+        photo = f!.bytes;
+        photoName = f.name;
+      });
+    }
   }
 
-  Future<bool> _verifyEmail(String e) async {
+  /// Minta kode 6 angka yang dikirim server ke email baru. Mengembalikan kode, atau null kalau dibatalkan.
+  Future<String?> _askCode(String e) async {
     final c = TextEditingController();
-    final ok = await showDialog<bool>(
+    final code = await showDialog<String>(
       context: context,
       builder: (_) => AlertDialog(
         backgroundColor: C.cream,
         title: Text('Verifikasi email', style: h(20)),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('Kami mengirim kode 6 angka ke $e. Masukkan kodenya di bawah.', style: t(13, color: C.muted)),
-          const SizedBox(height: 4),
-          Text('Mode demo: kode verifikasi 123456', style: t(12, color: C.brown, w: FontWeight.w700)),
           const SizedBox(height: 10),
           TextField(controller: c, autofocus: true, keyboardType: TextInputType.number, maxLength: 6, decoration: const InputDecoration(hintText: 'Kode verifikasi')),
         ]),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: Text('Batal', style: t(13, color: C.muted))),
+          TextButton(onPressed: () => Navigator.pop(context), child: Text('Batal', style: t(13, color: C.muted))),
           TextButton(
-            onPressed: () => Navigator.pop(context, c.text.trim() == '123456'),
+            onPressed: () => Navigator.pop(context, c.text.trim()),
             child: Text('Verifikasi', style: t(13, color: C.brown, w: FontWeight.w800)),
           ),
         ],
       ),
     );
-    return ok ?? false;
+    c.dispose();
+    return code;
   }
 
   Future<void> _save() async {
+    if (busy) return;
     final n = name.text.trim();
     final e = email.text.trim();
     if (n.isEmpty) return toast(context, 'Nama tidak boleh kosong');
     if (!e.contains('@') || !e.contains('.')) return toast(context, 'Format email belum benar');
-    if (e != s.userEmail) {
-      final ok = await _verifyEmail(e);
-      if (!ok) {
-        if (mounted) toast(context, 'Kode verifikasi salah, email tidak diubah');
-        return;
+    setState(() => busy = true);
+    try {
+      String? code;
+      if (e.toLowerCase() != s.userEmail.toLowerCase()) {
+        await ProfileSync.sendEmailCode(e);
+        if (!mounted) return;
+        code = await _askCode(e);
+        if (code == null) {
+          if (mounted) toast(context, 'Email tidak diubah');
+          return;
+        }
       }
+      await ProfileSync.save(name: n, email: e, phone: phone.text, code: code);
+      if (photo != null) {
+        try {
+          await ProfileSync.uploadAvatar(photo!, photoName);
+        } on ApiException catch (x) {
+          if (mounted) toast(context, 'Profil tersimpan, tapi foto gagal: ${x.message}');
+          return;
+        }
+      }
+      if (mounted) {
+        toast(context, 'Profil disimpan');
+        Navigator.pop(context);
+      }
+    } on ApiException catch (x) {
+      if (mounted) toast(context, x.message);
+    } finally {
+      if (mounted) setState(() => busy = false);
     }
-    s.updateProfile(name: n, email: e, phone: phone.text);
-    if (photo != null) kAvatar.value = photo;
-    if (mounted) {
-      toast(context, 'Profil disimpan');
-      Navigator.pop(context);
+  }
+
+  Future<void> _changePassword() async {
+    final cur = TextEditingController(), nw = TextEditingController(), again = TextEditingController();
+    Widget f(TextEditingController c, String hint) => Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: TextField(controller: c, obscureText: true, decoration: InputDecoration(hintText: hint)),
+        );
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        backgroundColor: C.cream,
+        title: Text('Ganti kata sandi', style: h(20)),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          f(cur, 'Kata sandi saat ini'),
+          f(nw, 'Kata sandi baru (min. 8 karakter)'),
+          f(again, 'Ulangi kata sandi baru'),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text('Batal', style: t(13, color: C.muted))),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: Text('Simpan', style: t(13, color: C.brown, w: FontWeight.w800))),
+        ],
+      ),
+    );
+    final c1 = cur.text, c2 = nw.text, c3 = again.text;
+    cur.dispose();
+    nw.dispose();
+    again.dispose();
+    if (ok != true || !mounted) return;
+    if (c2.length < 8) return toast(context, 'Kata sandi baru minimal 8 karakter');
+    if (c2 != c3) return toast(context, 'Kata sandi baru tidak sama');
+    try {
+      await ProfileSync.changePassword(c1, c2);
+      if (mounted) toast(context, 'Kata sandi diganti. Perangkat lain otomatis keluar.');
+    } on ApiException catch (x) {
+      if (mounted) toast(context, x.message);
     }
   }
 
@@ -100,7 +164,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         title: 'Edit profil',
         back: true,
         bottom: Column(mainAxisSize: MainAxisSize.min, children: [
-          Btn('Simpan perubahan', _save),
+          Btn(busy ? 'Menyimpan...' : 'Simpan perubahan', busy ? null : _save),
           const SizedBox(height: 8),
           Btn('Batal', () => Navigator.pop(context), light: true),
         ]),
@@ -155,6 +219,15 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           _label('Nomor HP'),
           _field(phone, hint: '08xx xxxx xxxx', type: TextInputType.phone),
           _help('Dipakai admin untuk menghubungi soal pesananmu.'),
+          const SizedBox(height: 18),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton(
+              onPressed: _changePassword,
+              style: OutlinedButton.styleFrom(side: const BorderSide(color: C.brown), shape: const StadiumBorder(), minimumSize: const Size(0, 38), padding: const EdgeInsets.symmetric(horizontal: 22)),
+              child: Text('Ganti kata sandi', style: t(13, color: C.brown, w: FontWeight.w700)),
+            ),
+          ),
         ],
       );
 }

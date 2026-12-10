@@ -1,4 +1,8 @@
+import 'dart:async';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import '../../core/api.dart';
+import '../../core/chat_sync.dart';
 import '../../core/files.dart';
 import '../../core/shop_info.dart';
 import '../../core/store.dart';
@@ -41,6 +45,18 @@ class ChatScreen extends StatefulWidget {
 class _ChatScreenState extends State<ChatScreen> {
   final input = TextEditingController();
   final scroll = ScrollController();
+  Timer? _poll;
+  bool _sending = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _reload();
+    // Pesan baru dari lawan bicara muncul tanpa membuka ulang halaman.
+    _poll = Timer.periodic(const Duration(seconds: 5), (_) => _reload());
+  }
+
+  void _reload() => ChatSync.refreshThread(_who, asAdmin: widget.asAdmin).catchError((_) {});
 
   String get _who => widget.asAdmin ? widget.customer! : AppStore.I.userName;
 
@@ -50,23 +66,35 @@ class _ChatScreenState extends State<ChatScreen> {
         if (scroll.hasClients) scroll.animateTo(scroll.position.maxScrollExtent + 80, duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
       });
 
-  void _send([String? text]) {
+  Future<void> _post({String text = '', String? fileName, Uint8List? bytes}) async {
+    if (_sending) return;
+    setState(() => _sending = true);
+    try {
+      await ChatSync.send(_who, asAdmin: widget.asAdmin, text: text, order: widget.order, fileName: fileName, fileBytes: bytes);
+      _toEnd();
+    } on ApiException catch (e) {
+      if (mounted) toast(context, e.message);
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Future<void> _send([String? text]) async {
     final v = (text ?? input.text).trim();
     if (v.isEmpty) return;
-    AppStore.I.sendChat(_who, ChatMsg(v, DateTime.now(), widget.asAdmin));
     input.clear();
-    _toEnd();
+    await _post(text: v);
   }
 
   Future<void> _attach() async {
     final f = await pickFile();
-    if (f == null) return;
-    AppStore.I.sendChat(_who, ChatMsg('', DateTime.now(), widget.asAdmin, fileName: f.name, fileBytes: f.bytes));
-    _toEnd();
+    if (f == null || f.bytes == null) return;
+    await _post(fileName: f.name, bytes: f.bytes);
   }
 
   @override
   void dispose() {
+    _poll?.cancel();
     input.dispose();
     scroll.dispose();
     super.dispose();
@@ -109,7 +137,7 @@ class _ChatScreenState extends State<ChatScreen> {
         final msgs = s.threadOf(_who);
         // Pesan dari lawan bicara dianggap terbaca saat halaman ini terbuka.
         if (s.unreadChat(_who, asAdmin: widget.asAdmin) > 0) {
-          WidgetsBinding.instance.addPostFrameCallback((_) => s.markChatRead(_who, asAdmin: widget.asAdmin));
+          WidgetsBinding.instance.addPostFrameCallback((_) => ChatSync.markRead(_who, asAdmin: widget.asAdmin));
         }
         final o = widget.order;
         final quick = widget.asAdmin

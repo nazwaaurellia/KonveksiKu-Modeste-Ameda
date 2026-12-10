@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../core/api.dart';
+import '../../core/stock_sync.dart';
 import '../../core/order_ui.dart';
 import '../../core/store.dart';
 import '../../core/theme.dart';
@@ -16,6 +18,7 @@ class _StockAddScreenState extends State<StockAddScreen> {
   final name = TextEditingController();
   String cat = 'Kain';
   int qty = 0, min = 5;
+  bool busy = false;
 
   static const _unit = {'Kain': 'm', 'Benang bordir': 'cone', 'Aksesori': 'pcs'};
 
@@ -25,20 +28,29 @@ class _StockAddScreenState extends State<StockAddScreen> {
     super.dispose();
   }
 
-  void _save() {
+  Future<void> _save() async {
+    if (busy) return;
     final n = name.text.trim();
     if (n.isEmpty) return toast(context, 'Nama barang wajib diisi');
     final s = AppStore.I;
     if (s.stock.any((e) => e.name.toLowerCase() == n.toLowerCase())) return toast(context, 'Barang dengan nama ini sudah ada');
-    final item = s.addStockItem(n, cat, _unit[cat]!, qty, min);
-    Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => StockDetailScreen(item)));
+    setState(() => busy = true);
+    try {
+      final item = await StockSync.add(n, cat, _unit[cat]!, qty, min);
+      if (!mounted) return;
+      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => StockDetailScreen(item)));
+    } on ApiException catch (e) {
+      if (mounted) toast(context, e.message);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) => Screen(
         title: 'Tambah barang',
         back: true,
-        bottom: Btn('Simpan barang', _save),
+        bottom: Btn(busy ? 'Menyimpan...' : 'Simpan barang', busy ? null : _save),
         children: [
           Fld('Nama barang', 'Mis. Katun putih, Benang biru', ctrl: name),
           const SectionRow('Kategori'),

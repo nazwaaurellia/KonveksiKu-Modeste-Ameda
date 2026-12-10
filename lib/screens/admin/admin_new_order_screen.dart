@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../core/api.dart';
+import '../../core/order_sync.dart';
 import '../../core/store.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -22,16 +24,21 @@ class _AdminNewOrderScreenState extends State<AdminNewOrderScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final unit = kBordir[bsize] ?? 0;
+    final unit = kPrices.bordir[bsize] ?? 0;
     final total = unit * qty;
     return Screen(
       title: 'Pesanan baru',
       back: true,
-      bottom: Btn('Simpan pesanan', () {
+      bottom: Btn('Simpan pesanan', () async {
         if (name.text.trim().isEmpty) return toast(context, 'Nama pelanggan wajib diisi');
-        AppStore.I.addAdminOrder(customer: name.text.trim(), product: product, bsize: bsize, qty: qty);
-        toast(context, 'Pesanan disimpan');
-        Navigator.pop(context);
+        try {
+          await OrderSync.createWalkIn(customer: name.text.trim(), product: product, bsize: bsize, qty: qty);
+          if (!context.mounted) return;
+          toast(context, 'Pesanan disimpan');
+          Navigator.pop(context);
+        } on ApiException catch (e) {
+          if (context.mounted) toast(context, e.message);
+        }
       }),
       children: [
         Fld('Nama pelanggan', 'Ibu Sari', ctrl: name),
@@ -41,7 +48,7 @@ class _AdminNewOrderScreenState extends State<AdminNewOrderScreen> {
         ]),
         const Label('Ukuran bordir'),
         Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final s in kBordir.keys) Choice(s, bsize == s, () => setState(() => bsize = s)),
+          for (final s in kPrices.bordir.keys) Choice(s, bsize == s, () => setState(() => bsize = s)),
         ]),
         const Label('Jumlah'),
         Counter(qty, (v) => setState(() => qty = v)),

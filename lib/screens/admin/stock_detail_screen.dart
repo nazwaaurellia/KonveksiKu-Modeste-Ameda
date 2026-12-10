@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../core/api.dart';
+import '../../core/stock_sync.dart';
 import '../../core/order_ui.dart';
 import '../../core/store.dart';
 import '../../core/theme.dart';
@@ -8,9 +10,34 @@ import 'stock_move_screen.dart';
 import 'stock_screen.dart';
 
 /// Detail satu barang: stok, batas minimum, pengingat, dan riwayat perubahan.
-class StockDetailScreen extends StatelessWidget {
+class StockDetailScreen extends StatefulWidget {
   final StockItem item;
   const StockDetailScreen(this.item, {super.key});
+  @override
+  State<StockDetailScreen> createState() => _StockDetailScreenState();
+}
+
+class _StockDetailScreenState extends State<StockDetailScreen> {
+  StockItem get item => widget.item;
+
+  @override
+  void initState() {
+    super.initState();
+    // Riwayat hanya ada di detail satu barang, jadi diambil saat layar dibuka.
+    StockSync.loadOne(item).catchError((_) {});
+  }
+
+  Future<void> _run(Future<void> Function() job, [String? ok]) async {
+    try {
+      await job();
+      if (mounted && ok != null) toast(context, ok);
+    } on ApiException catch (e) {
+      if (mounted) {
+        toast(context, e.message);
+        StockSync.loadOne(item).catchError((_) {}); // kembalikan tampilan ke data server
+      }
+    }
+  }
 
   static String _when(DateTime d) {
     String two(int v) => v.toString().padLeft(2, '0');
@@ -22,7 +49,7 @@ class StockDetailScreen extends StatelessWidget {
   Future<void> _correct(BuildContext context, AppStore s) async {
     final v = await askText(context, 'Koreksi stok', 'Jumlah hasil hitung fisik (${item.unit})', initial: '${item.qty}');
     final n = v == null ? null : parseNum(v);
-    if (n != null) s.stockCorrect(item, n, 'Hasil hitung fisik');
+    if (n != null) await _run(() => StockSync.correct(item, n, 'Hasil hitung fisik'), 'Stok dikoreksi');
   }
 
   @override
@@ -64,7 +91,11 @@ class StockDetailScreen extends StatelessWidget {
                       Text('Admin diingatkan di bawah batas ini', style: t(12, color: C.muted)),
                     ]),
                   ),
-                  QtyStepper(i.min, (v) => s.setStockMin(i, v)),
+                  QtyStepper(i.min, (v) {
+                    i.min = v; // tampil langsung, lalu disimpan ke server
+                    s.refresh();
+                    _run(() => StockSync.setMin(i, v));
+                  }),
                 ]),
                 Divider(height: 24, color: C.sand),
                 Row(children: [
@@ -79,7 +110,11 @@ class StockDetailScreen extends StatelessWidget {
                     scale: .85,
                     child: Switch(
                       value: i.notify,
-                      onChanged: (v) => s.setStockNotify(i, v),
+                      onChanged: (v) {
+                        i.notify = v;
+                        s.refresh();
+                        _run(() => StockSync.setNotify(i, v));
+                      },
                       activeColor: Colors.white,
                       activeTrackColor: C.green,
                       inactiveThumbColor: Colors.white,
@@ -93,7 +128,7 @@ class StockDetailScreen extends StatelessWidget {
             const SectionRow('Riwayat'),
             Box(
               child: i.history.isEmpty
-                  ? Text('Belum ada perubahan stok.', style: t(13, color: C.muted))
+                  ? Text(item.historyLoaded ? 'Belum ada perubahan stok.' : 'Memuat riwayat...', style: t(13, color: C.muted))
                   : Column(children: [
                       for (var k = 0; k < i.history.length; k++)
                         Container(
@@ -104,7 +139,9 @@ class StockDetailScreen extends StatelessWidget {
                               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                 Text(i.history[k].kind, style: t(13.5, w: FontWeight.w800)),
                                 const SizedBox(height: 1),
-                                Text('${i.history[k].reason} · ${_when(i.history[k].at)}', style: t(11.5, color: C.muted)),
+                                Text(
+                                    '${i.history[k].reason}${i.history[k].orderCode.isEmpty ? '' : ' · ${i.history[k].orderCode}'}${i.history[k].note.isEmpty ? '' : ' · ${i.history[k].note}'} · ${_when(i.history[k].at)}',
+                                    style: t(11.5, color: C.muted)),
                               ]),
                             ),
                             Column(crossAxisAlignment: CrossAxisAlignment.end, children: [

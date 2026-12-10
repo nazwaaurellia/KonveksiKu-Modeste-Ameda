@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/chat_sync.dart';
 import '../../core/store.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -19,7 +20,8 @@ class AdminChatListScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Live((context, s) {
-        final names = <String>{...customersOf(s).keys, ...s.chats.keys}.toList();
+        // Hanya pelanggan yang punya akun yang bisa dichat (pelanggan toko tanpa akun tidak ada di sini).
+        final names = <String>{...ChatSync.ids.keys, ...s.chats.keys}.toList();
         DateTime? last(String n) => s.threadOf(n).isEmpty ? null : s.threadOf(n).last.at;
         names.sort((a, b) {
           final x = last(a), y = last(b);

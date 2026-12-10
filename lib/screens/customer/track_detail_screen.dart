@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import '../../core/api.dart';
+import '../../core/order_sync.dart';
 import '../../core/order_ui.dart';
 import '../../core/store.dart';
 import '../../core/theme.dart';
@@ -118,9 +120,14 @@ class TrackDetailScreen extends StatelessWidget {
                   const SizedBox(height: 12),
                   Btn('Kirim desain revisi', () async {
                     final f = await pickFile(ext: kDesignExt);
-                    if (f != null && context.mounted) {
-                      s.submitRevision(o, name: f.name, bytes: f.isImage ? f.bytes : null);
+                    if (f?.bytes == null || !context.mounted) return;
+                    try {
+                      final fresh = await OrderSync.revision(o, name: f!.name, bytes: f.bytes!);
+                      if (!context.mounted) return;
                       toast(context, 'Desain revisi terkirim ke admin');
+                      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => TrackDetailScreen(fresh)));
+                    } on ApiException catch (e) {
+                      if (context.mounted) toast(context, e.message);
                     }
                   }, compact: true),
                 ]),

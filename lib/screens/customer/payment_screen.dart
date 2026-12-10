@@ -1,7 +1,9 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../core/api.dart';
 import '../../core/files.dart';
+import '../../core/order_sync.dart';
 import '../../core/order_ui.dart';
 import '../../core/price_ui.dart';
 import '../../core/store.dart';
@@ -25,7 +27,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
   late String wallet = kPay.activeWallets.isEmpty ? '' : (kPay.activeWallets.contains('DANA') ? 'DANA' : kPay.activeWallets.first);
   late String bank = kPay.activeBanks.isEmpty ? '' : kPay.activeBanks.first;
   String? proof;
-  Uint8List? proofBytes;
+  Uint8List? proofBytes; // pratinjau (gambar saja)
+  Uint8List? proofRaw; // isi berkas yang dikirim
+  bool _busy = false;
 
   Future<void> _pickProof() async {
     final f = await pickFile(ext: kProofExt);
@@ -33,6 +37,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
       setState(() {
         proof = f.name;
         proofBytes = f.isImage ? f.bytes : null;
+        proofRaw = f.bytes;
       });
     }
   }
@@ -49,26 +54,40 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
   String get _methodLabel => method == 'E-wallet' ? 'E-wallet $wallet' : (method == 'Transfer bank' ? 'Transfer bank $bank' : 'QRIS');
 
-  void _send(int amount) {
-    if (proof == null) return toast(context, 'Unggah bukti pembayaran dulu');
-    final s = AppStore.I;
-    Order o;
-    if (widget.order != null) {
-      o = widget.order!;
-      if (widget.remainder) {
-        s.sendPayoff(o, method: _methodLabel, name: proof, bytes: proofBytes);
+  Future<void> _send(int amount) async {
+    if (proof == null || proofRaw == null) return toast(context, 'Unggah bukti pembayaran dulu');
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final Order o;
+      if (widget.order != null) {
+        o = widget.remainder
+            ? await OrderSync.sendPayoff(widget.order!, method: _methodLabel, name: proof!, bytes: proofRaw!)
+            : await OrderSync.sendProof(widget.order!, method: _methodLabel, name: proof!, bytes: proofRaw!);
       } else {
-        s.sendProof(o, method: _methodLabel, proofName: proof, proofBytes: proofBytes);
+        o = await OrderSync.submit(method: _methodLabel, proofName: proof, proofBytes: proofRaw);
       }
-    } else {
-      o = s.submitDraft(proof: true, method: _methodLabel, proofName: proof, proofBytes: proofBytes);
+      if (!mounted) return;
+      goReplaceAll(context, PaymentSentScreen(o, _methodLabel, amount, widget.remainder));
+    } on ApiException catch (e) {
+      if (mounted) toast(context, e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
-    goReplaceAll(context, PaymentSentScreen(o, _methodLabel, amount, widget.remainder));
   }
 
-  void _later() {
-    final o = AppStore.I.submitDraft(proof: false);
-    goReplaceAll(context, PaymentSavedScreen(o));
+  Future<void> _later() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final o = await OrderSync.submit();
+      if (!mounted) return;
+      goReplaceAll(context, PaymentSavedScreen(o));
+    } on ApiException catch (e) {
+      if (mounted) toast(context, e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Widget _radioRow(String name, bool on, VoidCallback onTap, {bool last = false}) => InkWell(

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../core/api.dart';
+import '../../core/order_sync.dart';
 import '../../core/store.dart';
 import '../../core/theme.dart';
 import '../../core/order_ui.dart';
@@ -28,16 +30,26 @@ class _VerifyDpScreenState extends State<VerifyDpScreen> {
   Future<void> _reject() async {
     final r = await askText(context, 'Tolak DP', 'Alasan untuk pelanggan, mis. foto bukti buram');
     if (r == null || !mounted) return;
-    AppStore.I.rejectDp(o, r);
-    toast(context, 'DP ditolak. Pelanggan diminta mengirim ulang.');
-    Navigator.pop(context);
+    try {
+      await OrderSync.rejectDp(o, r);
+      if (!mounted) return;
+      toast(context, 'DP ditolak. Pelanggan diminta mengirim ulang.');
+      Navigator.pop(context);
+    } on ApiException catch (e) {
+      if (mounted) toast(context, e.message);
+    }
   }
 
-  void _approve() {
+  Future<void> _approve() async {
     if (!(amountOk && nameOk && fundsOk)) return toast(context, 'Centang semua pengecekan dulu');
-    AppStore.I.verifyDp(o);
-    toast(context, 'DP ${o.id} terverifikasi');
-    Navigator.pop(context);
+    try {
+      await OrderSync.verifyDp(o);
+      if (!mounted) return;
+      toast(context, 'DP ${o.id} terverifikasi');
+      Navigator.pop(context);
+    } on ApiException catch (e) {
+      if (mounted) toast(context, e.message);
+    }
   }
 
   Widget _check(String text, bool v, ValueChanged<bool> on, {bool last = false}) => Container(

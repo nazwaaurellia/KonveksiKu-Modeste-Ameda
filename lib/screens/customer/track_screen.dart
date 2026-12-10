@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/order_sync.dart';
 import '../../core/store.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -16,6 +17,13 @@ class TrackScreen extends StatefulWidget {
 
 class _TrackScreenState extends State<TrackScreen> {
   bool running = true;
+
+  @override
+  void initState() {
+    super.initState();
+    // Ambil status terbaru dari server (admin mungkin sudah memproses).
+    if (!AppStore.I.isAdmin) OrderSync.loadMine().catchError((_) {});
+  }
 
   Widget _seg(String label, bool on, VoidCallback onTap) => Expanded(
         child: GestureDetector(

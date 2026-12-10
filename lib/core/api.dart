@@ -12,6 +12,12 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
+class ApiUpload {
+  final String field, filename;
+  final Uint8List bytes;
+  const ApiUpload(this.field, this.bytes, this.filename);
+}
+
 /// Klien HTTP ke API Laravel: alamat server, token, dan helper GET/POST/PUT/DELETE.
 class Api {
   Api._();
@@ -90,13 +96,20 @@ class Api {
     throw ApiException(msg, res.statusCode);
   }
 
-  /// Unggah satu berkas (multipart). [field] = nama kolom di server.
-  Future<dynamic> postFile(String path, String field, Uint8List bytes, String filename) => _send(() async {
+  /// Kirim form multipart: [fields] (kunci boleh bertingkat, mis. "colors[0]") dan [files].
+  Future<dynamic> postMultipart(String path, Map<String, String> fields, List<ApiUpload> files) => _send(() async {
         final req = http.MultipartRequest('POST', _uri(path))
           ..headers.addAll({'Accept': 'application/json', if (token != null) 'Authorization': 'Bearer $token'})
-          ..files.add(http.MultipartFile.fromBytes(field, bytes, filename: filename));
+          ..fields.addAll(fields);
+        for (final f in files) {
+          req.files.add(http.MultipartFile.fromBytes(f.field, f.bytes, filename: f.filename));
+        }
         return http.Response.fromStream(await req.send());
       });
+
+  /// Unggah satu berkas (multipart). [field] = nama kolom di server.
+  Future<dynamic> postFile(String path, String field, Uint8List bytes, String filename) =>
+      postMultipart(path, {}, [ApiUpload(field, bytes, filename)]);
 
   /// Unduh berkas privat (butuh token), mis. gambar QRIS.
   Future<Uint8List> getBytes(String path) async {

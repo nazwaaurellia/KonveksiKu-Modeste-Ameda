@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'api.dart';
 import 'shop_info.dart';
 import 'store.dart';
+import 'stock_sync.dart';
 
 Map<String, dynamic> _m(dynamic v) => v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
 List _l(dynamic v) => v is List ? v : const [];
@@ -109,8 +110,11 @@ class SettingsSync {
     required Map<String, int> fab,
     required Map<String, int> bor,
     required int other,
-  }) async =>
-      apply(await Api.I.put('/admin/prices', {'sew_fee': sew, 'fabrics': fab, 'bordir': bor, 'bordir_other': other}));
+  }) async {
+    await apply(await Api.I.put('/admin/prices', {'sew_fee': sew, 'fabrics': fab, 'bordir': bor, 'bordir_other': other}));
+    // Server menambah baris stok untuk bahan baru di daftar harga.
+    StockSync.load().catchError((_) {});
+  }
 
   static Future<void> saveSizes(Map<String, Map<String, double>> sizes) async =>
       apply(await Api.I.put('/admin/size-meters', {'sizes': sizes}));

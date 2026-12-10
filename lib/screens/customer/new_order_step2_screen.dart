@@ -93,6 +93,7 @@ class _NewOrderStep2ScreenState extends State<NewOrderStep2Screen> {
       setState(() {
         d.designName = f.name;
         d.designBytes = f.isImage ? f.bytes : null;
+        d.designRaw = f.bytes;
         d.hasDesign = true;
       });
     }
@@ -104,6 +105,7 @@ class _NewOrderStep2ScreenState extends State<NewOrderStep2Screen> {
       setState(() {
         d.bordirName = f.name;
         d.bordirBytes = f.isImage ? f.bytes : null;
+        d.bordirRaw = f.bytes;
         d.hasDesign = true;
       });
     }

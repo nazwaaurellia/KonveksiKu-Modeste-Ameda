@@ -1,6 +1,8 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import '../../core/api.dart';
 import '../../core/files.dart';
+import '../../core/order_sync.dart';
 import '../../core/order_ui.dart';
 import '../../core/store.dart';
 import '../../core/theme.dart';
@@ -28,15 +30,17 @@ class _UpdateStageScreenState extends State<UpdateStageScreen> {
     if (f?.bytes != null) setState(() => (fresh[target] ??= []).add(f!.bytes!));
   }
 
-  void _save() {
-    final s = AppStore.I;
-    for (final e in fresh.entries) {
-      s.addPhotos(o, e.value, stage: e.key, notify: notify);
+  Future<void> _save() async {
+    try {
+      await OrderSync.addPhotos(o, fresh, notify: notify);
+      final moved = target != cur.clamp(0, o.stepCount - 1);
+      if (moved || note.trim().isNotEmpty) await OrderSync.setStage(o, target, note: note, notify: notify);
+      if (!mounted) return;
+      toast(context, notify ? '${o.customer} menerima update' : 'Update disimpan');
+      Navigator.pop(context);
+    } on ApiException catch (e) {
+      if (mounted) toast(context, e.message);
     }
-    final moved = target != cur.clamp(0, o.stepCount - 1);
-    if (moved || note.trim().isNotEmpty) s.setStage(o, target, note: note, notify: notify);
-    toast(context, notify ? '${o.customer} menerima update' : 'Update disimpan');
-    Navigator.pop(context);
   }
 
   Widget _row(int i, {required bool last}) {

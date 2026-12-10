@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import '../../core/api.dart';
+import '../../core/order_sync.dart';
 import '../../core/order_ui.dart';
 import '../../core/store.dart';
 import '../../core/theme.dart';
@@ -18,12 +20,17 @@ class _DesignReviewScreenState extends State<DesignReviewScreen> {
 
   Order get o => widget.order;
 
-  void _approve() {
+  Future<void> _approve() async {
     if (o.revisi) return toast(context, 'Menunggu desain revisi dari pelanggan');
     if (o.kind == 'bordir' && !(goodsOk || o.goodsReceived)) return toast(context, 'Konfirmasi dulu bahwa barang sudah diterima di toko');
-    AppStore.I.approveDesign(o);
-    toast(context, 'Desain disetujui. Pesanan masuk tahap ${o.prodSteps.first}.');
-    Navigator.pop(context);
+    try {
+      await OrderSync.approveDesign(o);
+      if (!mounted) return;
+      toast(context, 'Desain disetujui. Pesanan masuk tahap ${o.prodSteps.first}.');
+      Navigator.pop(context);
+    } on ApiException catch (e) {
+      if (mounted) toast(context, e.message);
+    }
   }
 
   Future<void> _revise() async {
@@ -33,10 +40,14 @@ class _DesignReviewScreenState extends State<DesignReviewScreen> {
       if (mounted) toast(context, 'Tulis alasan revisi supaya pelanggan paham');
       return;
     }
-    AppStore.I.requestRevision(o, r);
-    if (mounted) {
-      toast(context, 'Permintaan revisi dikirim ke pelanggan');
-      Navigator.pop(context);
+    try {
+      await OrderSync.requestRevision(o, r);
+      if (mounted) {
+        toast(context, 'Permintaan revisi dikirim ke pelanggan');
+        Navigator.pop(context);
+      }
+    } on ApiException catch (e) {
+      if (mounted) toast(context, e.message);
     }
   }
 

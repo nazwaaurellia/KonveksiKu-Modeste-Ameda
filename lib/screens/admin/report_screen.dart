@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/api.dart';
 import '../../core/files.dart';
 import '../../core/report_pdf.dart';
 import '../../core/store.dart';
@@ -22,46 +23,45 @@ class _ReportScreenState extends State<ReportScreen> {
   DateTimeRange? custom;
 
   static DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
+  static String _ymd(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+  static int _n(dynamic v) => v is num ? v.toInt() : 0;
 
-  static DateTime? _dateOf(Order o) {
-    final p = o.created.split(' ');
-    if (p.length != 2) return null;
-    final m = kMonths.indexOf(p[1]);
-    final d = int.tryParse(p[0]);
-    if (m < 0 || d == null) return null;
-    final now = DateTime.now();
-    var dt = DateTime(now.year, m + 1, d);
-    if (dt.isAfter(_day(now).add(const Duration(days: 1)))) dt = DateTime(now.year - 1, m + 1, d);
-    return dt;
+  Map<String, dynamic>? data; // hasil GET /admin/reports
+  bool loading = true;
+  int _req = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
   }
 
-  (DateTime, DateTime) _range(_P p, {bool previous = false}) {
-    final now = _day(DateTime.now());
-    switch (p) {
-      case _P.week:
-        final s = now.subtract(Duration(days: now.weekday - 1 + (previous ? 7 : 0)));
-        return (s, s.add(const Duration(days: 6)));
-      case _P.month:
-        final m = previous ? now.month - 1 : now.month;
-        return (DateTime(now.year, m, 1), DateTime(now.year, m + 1, 0));
-      case _P.year:
-        final y = previous ? now.year - 1 : now.year;
-        return (DateTime(y, 1, 1), DateTime(y, 12, 31));
-      case _P.custom:
-        final r = custom ?? DateTimeRange(start: DateTime(now.year, now.month, 1), end: now);
-        if (!previous) return (_day(r.start), _day(r.end));
-        final len = r.end.difference(r.start).inDays + 1;
-        return (_day(r.start).subtract(Duration(days: len)), _day(r.start).subtract(const Duration(days: 1)));
+  Future<void> _load() async {
+    final my = ++_req;
+    setState(() => loading = true);
+    try {
+      final q = <String, String>{'period': period.name};
+      if (period == _P.custom && custom != null) {
+        q['from'] = _ymd(custom!.start);
+        q['to'] = _ymd(custom!.end);
+      }
+      final j = await Api.I.get('/admin/reports', query: q);
+      if (!mounted || my != _req) return;
+      setState(() {
+        data = Map<String, dynamic>.from(j as Map);
+        loading = false;
+      });
+    } on ApiException catch (e) {
+      if (!mounted || my != _req) return;
+      setState(() => loading = false);
+      toast(context, e.message);
     }
   }
 
-  List<Order> _inRange(AppStore s, (DateTime, DateTime) r) => s.orders.where((o) {
-        final d = _dateOf(o);
-        return d != null && !d.isBefore(r.$1) && !d.isAfter(r.$2);
-      }).toList();
-
-  static int _dpPart(Order o) => o.dpPaid < o.dp ? o.dpPaid : o.dp;
-  static int _payoff(Order o) => o.dpPaid > o.dp ? o.dpPaid - o.dp : 0;
+  void _setPeriod(_P p) {
+    setState(() => period = p);
+    _load();
+  }
 
   static String _short(int v) {
     if (v >= 1000000) {
@@ -93,32 +93,6 @@ class _ReportScreenState extends State<ReportScreen> {
     }
   }
 
-  /// (judul grafik, daftar label dan nilai)
-  (String, List<(String, int)>) _buckets(List<Order> orders, DateTime start, DateTime end) {
-    List<(String, int)> mk(int n, String Function(int) label, int Function(DateTime) idx) {
-      final v = List<int>.filled(n, 0);
-      for (final o in orders) {
-        final d = _dateOf(o)!;
-        final i = idx(d);
-        if (i >= 0 && i < n) v[i] += o.dpPaid;
-      }
-      return [for (var i = 0; i < n; i++) (label(i), v[i])];
-    }
-
-    switch (period) {
-      case _P.week:
-        return ('Per hari', mk(7, (i) => _dayShort[i], (d) => d.difference(start).inDays));
-      case _P.year:
-        return ('Per bulan', mk(12, (i) => kMonths[i], (d) => d.month - 1));
-      case _P.month:
-        final n = ((end.day - 1) ~/ 7) + 1;
-        return ('Per minggu', mk(n, (i) => 'Mgg ${i + 1}', (d) => (d.day - 1) ~/ 7));
-      case _P.custom:
-        final n = (end.difference(start).inDays ~/ 7) + 1;
-        return ('Per minggu', mk(n, (i) => 'Mgg ${i + 1}', (d) => d.difference(start).inDays ~/ 7));
-    }
-  }
-
   static String _kindLabel(String k) =>
       const {'jahit': 'Jahit baju', 'topi': 'Topi', 'dasi': 'Dasi', 'hijab': 'Hijab', 'kaoskaki': 'Kaos kaki', 'bordir': 'Bordir saja'}[k] ?? k;
 
@@ -130,32 +104,52 @@ class _ReportScreenState extends State<ReportScreen> {
       lastDate: DateTime(now.year + 1),
       initialDateRange: custom,
     );
-    if (r != null) setState(() {
-      custom = r;
-      period = _P.custom;
-    });
+    if (r != null) {
+      setState(() {
+        custom = r;
+        period = _P.custom;
+      });
+      _load();
+    }
   }
 
   @override
-  Widget build(BuildContext context) => Live((context, s) {
-        final (start, end) = _range(period);
-        final (pStart, _) = _range(period, previous: true);
-        final orders = _inRange(s, (start, end));
-        final prevOrders = _inRange(s, _range(period, previous: true));
-        final total = orders.fold<int>(0, (a, o) => a + o.dpPaid);
-        final prevTotal = prevOrders.fold<int>(0, (a, o) => a + o.dpPaid);
-        final dp = orders.fold<int>(0, (a, o) => a + _dpPart(o));
-        final payoff = orders.fold<int>(0, (a, o) => a + _payoff(o));
-        final (bTitle, buckets) = _buckets(orders, start, end);
-        final maxB = buckets.fold<int>(1, (a, b) => b.$2 > a ? b.$2 : a);
-        final byKind = <String, int>{};
-        for (final o in orders) {
-          if (o.dpPaid > 0) byKind[_kindLabel(o.kind)] = (byKind[_kindLabel(o.kind)] ?? 0) + o.dpPaid;
-        }
-        final services = byKind.entries.map((e) => (e.key, e.value)).toList()..sort((a, b) => b.$2.compareTo(a.$2));
-        final maxS = services.isEmpty ? 1 : services.first.$2;
-        final change = prevTotal == 0 ? null : ((total - prevTotal) / prevTotal * 100).round();
-        final rangeText = _rangeText(start, end);
+  Widget build(BuildContext context) {
+    Widget chips() => Wrap(spacing: 8, runSpacing: 6, children: [
+          Choice('Minggu ini', period == _P.week, () => _setPeriod(_P.week)),
+          Choice('Bulan ini', period == _P.month, () => _setPeriod(_P.month)),
+          Choice('Tahun ini', period == _P.year, () => _setPeriod(_P.year)),
+          Choice('Pilih tanggal', period == _P.custom, _pickRange),
+        ]);
+    final d = data;
+    if (d == null) {
+      return Screen(title: 'Laporan pemasukan', back: true, children: [
+        chips(),
+        const SizedBox(height: 40),
+        if (loading)
+          const Center(child: CircularProgressIndicator())
+        else
+          Center(child: TextButton(onPressed: _load, child: Text('Gagal memuat. Coba lagi', style: t(13, color: C.brown, w: FontWeight.w700)))),
+      ]);
+    }
+    final start = DateTime.parse('${d['start']}');
+    final end = DateTime.parse('${d['end']}');
+    final pStart = DateTime.parse('${d['prev_start']}');
+    final total = _n(d['total']);
+    final dp = _n(d['dp']);
+    final payoff = _n(d['payoff']);
+    final change = d['change'] is num ? _n(d['change']) : null;
+    final bTitle = period == _P.week ? 'Per hari' : (period == _P.year ? 'Per bulan' : 'Per minggu');
+    final buckets = <(String, int)>[
+      for (final b in (d['buckets'] as List).whereType<Map>()) ('${b['label']}', _n(b['income'])),
+    ];
+    final maxB = buckets.fold<int>(1, (a, b) => b.$2 > a ? b.$2 : a);
+    final services = <(String, int)>[
+      for (final k in (d['by_kind'] as List).whereType<Map>())
+        if (_n(k['income']) > 0) (_kindLabel('${k['kind']}'), _n(k['income'])),
+    ];
+    final maxS = services.isEmpty ? 1 : services.first.$2;
+    final rangeText = _rangeText(start, end);
 
         Future<void> download() async {
           final bytes = await buildReportPdf(
@@ -183,12 +177,8 @@ class _ReportScreenState extends State<ReportScreen> {
             icon: const Icon(Icons.file_download_outlined, size: 20, color: C.brown),
           ),
           children: [
-            Wrap(spacing: 8, runSpacing: 6, children: [
-              Choice('Minggu ini', period == _P.week, () => setState(() => period = _P.week)),
-              Choice('Bulan ini', period == _P.month, () => setState(() => period = _P.month)),
-              Choice('Tahun ini', period == _P.year, () => setState(() => period = _P.year)),
-              Choice('Pilih tanggal', period == _P.custom, _pickRange),
-            ]),
+            chips(),
+            if (loading) const Padding(padding: EdgeInsets.only(top: 8), child: LinearProgressIndicator(minHeight: 2)),
             Padding(padding: const EdgeInsets.fromLTRB(2, 4, 0, 12), child: Text(rangeText, style: t(12.5, color: C.muted))),
             Box(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -273,7 +263,7 @@ class _ReportScreenState extends State<ReportScreen> {
             ),
           ],
         );
-      });
+  }
 
   Widget _kv(String a, String b) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(a, style: t(12.5, color: C.muted)),
