@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import '../../core/api.dart';
 import '../../core/order_ui.dart';
+import '../../core/settings_sync.dart';
 import '../../core/store.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -37,20 +39,13 @@ class _PriceSettingsScreenState extends State<PriceSettingsScreen> {
     if (v != null) setState(() => m[name] = v);
   }
 
-  void _save() {
-    kPrices.sewFee
-      ..clear()
-      ..addAll(sew);
-    kPrices.fabricPerM
-      ..clear()
-      ..addAll(fab);
-    kPrices.bordir
-      ..clear()
-      ..addAll(bor);
-    kPrices.bordirOther = other;
-    AppStore.I.ensureFabricStock();
-    AppStore.I.refresh();
-    toast(context, 'Harga disimpan. Pesanan baru memakai harga ini.');
+  Future<void> _save() async {
+    try {
+      await SettingsSync.savePrices(sew: sew, fab: fab, bor: bor, other: other);
+      if (mounted) toast(context, 'Harga disimpan. Pesanan baru memakai harga ini.');
+    } on ApiException catch (e) {
+      if (mounted) toast(context, e.message);
+    }
   }
 
   Widget _rows(Map<String, int> m, List<String> keys) => Box(

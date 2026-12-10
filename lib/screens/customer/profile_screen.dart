@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/files.dart';
+import '../../core/api.dart';
 import '../../core/store.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -95,7 +96,10 @@ class ProfileScreen extends StatelessWidget {
               width: double.infinity,
               height: 46,
               child: OutlinedButton.icon(
-                onPressed: () => goReplaceAll(context, const LoginScreen()),
+                onPressed: () async {
+                  await Api.I.logout();
+                  if (context.mounted) goReplaceAll(context, const LoginScreen());
+                },
                 icon: const Icon(Icons.logout, size: 19, color: C.red),
                 label: Text('Keluar', style: t(13.5, color: C.red, w: FontWeight.w600)),
                 style: OutlinedButton.styleFrom(side: const BorderSide(color: C.red, width: 1.2), shape: const StadiumBorder()),

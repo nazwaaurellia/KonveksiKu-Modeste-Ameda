@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import '../../core/api.dart';
 import '../../core/order_ui.dart';
+import '../../core/settings_sync.dart';
 import '../../core/store.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -20,12 +22,13 @@ class _FabricNeedScreenState extends State<FabricNeedScreen> {
 
   static String _fmt(double v) => v.toString().replaceAll('.0', '').replaceAll('.', ',');
 
-  void _save() {
-    for (final e in buf.entries) {
-      kPrices.sizeMeters[e.key] = {...e.value};
+  Future<void> _save() async {
+    try {
+      await SettingsSync.saveSizes(buf);
+      if (mounted) toast(context, 'Kebutuhan kain disimpan. Harga bahan pelanggan ikut berubah.');
+    } on ApiException catch (e) {
+      if (mounted) toast(context, e.message);
     }
-    AppStore.I.refresh();
-    toast(context, 'Kebutuhan kain disimpan. Harga bahan pelanggan ikut berubah.');
   }
 
   Future<void> _addSize() async {

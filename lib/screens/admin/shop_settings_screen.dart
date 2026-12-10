@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import '../../core/api.dart';
 import '../../core/order_ui.dart';
+import '../../core/settings_sync.dart';
 import '../../core/shop_info.dart';
 import '../../core/store.dart';
 import '../../core/theme.dart';
@@ -32,24 +34,26 @@ class _ShopSettingsScreenState extends State<ShopSettingsScreen> {
     return t == null ? null : t.hour * 60 + t.minute;
   }
 
-  void _save() {
+  Future<void> _save() async {
     if (name.text.trim().isEmpty || addr.text.trim().isEmpty) return toast(context, 'Nama dan alamat toko wajib diisi');
     if (same && closeMin <= openMin) return toast(context, 'Jam tutup harus setelah jam buka');
     for (final d in days) {
       if (!same && d.open && d.closeMin <= d.openMin) return toast(context, 'Jam tutup harus setelah jam buka');
     }
-    kShop
-      ..name = name.text.trim()
-      ..address = addr.text.trim()
-      ..sameEveryDay = same
-      ..openMin = openMin
-      ..closeMin = closeMin
-      ..tempClosed = closed;
-    for (var i = 0; i < 7; i++) {
-      kShop.days[i] = days[i].copy();
+    try {
+      await SettingsSync.saveShop(
+        name: name.text.trim(),
+        address: addr.text.trim(),
+        same: same,
+        openMin: openMin,
+        closeMin: closeMin,
+        days: days,
+        closed: closed,
+      );
+      if (mounted) toast(context, 'Pengaturan toko disimpan');
+    } on ApiException catch (e) {
+      if (mounted) toast(context, e.message);
     }
-    AppStore.I.refresh();
-    toast(context, 'Pengaturan toko disimpan');
   }
 
   Widget _time(String label, int v, VoidCallback onTap) => Expanded(

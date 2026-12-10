@@ -543,6 +543,15 @@ class AppStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Isi data akun dari respons API (/login, /me).
+  void applyUser(Map<String, dynamic> u) {
+    userName = (u['name'] ?? '').toString();
+    userEmail = (u['email'] ?? '').toString();
+    userPhone = (u['phone'] ?? '').toString();
+    isAdmin = u['role'] == 'admin';
+    notifyListeners();
+  }
+
   void register(String name, String email) => _users[email.trim().toLowerCase()] = name.trim();
 
   // ---------- Pelanggan ----------

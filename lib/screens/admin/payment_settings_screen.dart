@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import '../../core/api.dart';
 import '../../core/files.dart';
 import '../../core/order_ui.dart';
+import '../../core/settings_sync.dart';
 import '../../core/store.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -14,9 +16,19 @@ class PaymentSettingsScreen extends StatefulWidget {
 }
 
 class _PaymentSettingsScreenState extends State<PaymentSettingsScreen> {
-  void _changed() {
+  /// Tampilkan perubahan, lalu simpan ke server. Kalau gagal, data dikembalikan dari server.
+  Future<void> _changed() async {
     AppStore.I.refresh();
     setState(() {});
+    try {
+      await SettingsSync.savePay();
+    } on ApiException catch (e) {
+      if (mounted) toast(context, 'Gagal menyimpan: ${e.message}');
+      try {
+        await SettingsSync.load();
+      } catch (_) {}
+      if (mounted) setState(() {});
+    }
   }
 
   Future<void> _editNumber(Map<String, String> m, String key) async {
@@ -66,10 +78,15 @@ class _PaymentSettingsScreenState extends State<PaymentSettingsScreen> {
 
   Future<void> _pickQris() async {
     final f = await pickFile(image: true);
-    if (f?.bytes != null) {
-      kPay.qrisBytes = f!.bytes;
-      _changed();
-      if (mounted) toast(context, 'Gambar QRIS diperbarui');
+    if (f?.bytes == null) return;
+    try {
+      await SettingsSync.uploadQris(f!.name, f.bytes!);
+      if (mounted) {
+        setState(() {});
+        toast(context, 'Gambar QRIS diperbarui');
+      }
+    } on ApiException catch (e) {
+      if (mounted) toast(context, e.message);
     }
   }
 
@@ -100,9 +117,13 @@ class _PaymentSettingsScreenState extends State<PaymentSettingsScreen> {
               })),
           SettingRow('Ganti gambar QRIS', sub: 'Unggah kode QR dari bank atau penyedia QRIS', dense: true, onTap: _pickQris, last: kPay.qrisBytes == null),
           if (kPay.qrisBytes != null)
-            SettingRow('Pakai gambar bawaan', dense: true, onTap: () {
-              kPay.qrisBytes = null;
-              _changed();
+            SettingRow('Pakai gambar bawaan', dense: true, onTap: () async {
+              try {
+                await SettingsSync.deleteQris();
+                if (mounted) setState(() {});
+              } on ApiException catch (e) {
+                if (mounted) toast(context, e.message);
+              }
             }, last: true),
         ]),
       ),

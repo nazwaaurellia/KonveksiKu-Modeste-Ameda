@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../core/api.dart';
+import '../../core/settings_sync.dart';
 import '../../core/shell.dart';
 import '../../core/shop_info.dart';
 import '../../core/store.dart';
@@ -185,9 +187,16 @@ class DashboardScreen extends StatelessWidget {
                   activeTrackColor: C.green,
                   inactiveThumbColor: Colors.white,
                   inactiveTrackColor: const Color(0xFFD9C9A3),
-                  onChanged: (v) {
+                  onChanged: (v) async {
                     kShop.tempClosed = !v;
                     s.refresh();
+                    try {
+                      await SettingsSync.setShopOpen(v);
+                    } on ApiException catch (e) {
+                      kShop.tempClosed = v; // kembalikan ke keadaan semula
+                      s.refresh();
+                      if (context.mounted) toast(context, e.message);
+                    }
                   },
                 ),
               ),

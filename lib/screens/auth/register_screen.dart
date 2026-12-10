@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../core/api.dart';
 import '../../core/auth_shell.dart';
-import '../../core/store.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 
@@ -13,6 +13,7 @@ class RegisterScreen extends StatefulWidget {
 class _RegisterScreenState extends State<RegisterScreen> {
   final name = TextEditingController(), email = TextEditingController();
   final phone = TextEditingController(), pass = TextEditingController();
+  bool busy = false;
 
   @override
   void dispose() {
@@ -22,12 +23,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
+    if (busy) return;
     if (name.text.trim().isEmpty || email.text.trim().isEmpty) return toast(context, 'Nama dan email wajib diisi');
     if (pass.text.length < 8) return toast(context, 'Kata sandi minimal 8 karakter');
-    AppStore.I.register(name.text, email.text);
-    toast(context, 'Akun dibuat. Silakan masuk.');
-    Navigator.pop(context);
+    setState(() => busy = true);
+    try {
+      await Api.I.register(name.text, email.text, phone.text, pass.text);
+      if (!mounted) return;
+      toast(context, 'Akun dibuat. Silakan masuk.');
+      Navigator.pop(context);
+    } on ApiException catch (e) {
+      if (mounted) toast(context, e.message);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
   }
 
   @override
@@ -39,7 +49,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         Fld('Kata sandi', '••••••••••', ctrl: pass, obscure: true),
         Text('Minimal 8 karakter, kombinasi huruf dan angka', style: t(10, color: C.muted)),
         const SizedBox(height: 14),
-        Btn('Daftar', _submit, large: true),
+        Btn(busy ? 'Memproses...' : 'Daftar', busy ? null : _submit, large: true),
         const SizedBox(height: 12),
         Center(
           child: InkWell(

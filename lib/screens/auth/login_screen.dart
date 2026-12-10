@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import '../../core/api.dart';
 import '../../core/auth_shell.dart';
+import '../../core/settings_sync.dart';
 import '../../core/store.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -16,24 +18,33 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final email = TextEditingController();
-  bool remember = true;
+  final email = TextEditingController(), pass = TextEditingController();
+  bool remember = true, busy = false;
 
   @override
   void dispose() {
     email.dispose();
+    pass.dispose();
     super.dispose();
   }
 
-  void _login([String? forced]) {
-    final s = AppStore.I;
-    s.login(forced ?? (email.text.trim().isEmpty ? 'sari@email.com' : email.text));
-    // Demo: email berisi "admin" -> masuk sebagai admin, selain itu pelanggan.
-    // Tampilkan layar sambutan dulu, lalu otomatis ke halaman utama.
-    goReplaceAll(
-      context,
-      WelcomeScreen(next: s.isAdmin ? const AdminShell() : const CustomerShell()),
-    );
+  Future<void> _login() async {
+    if (busy) return;
+    if (email.text.trim().isEmpty || pass.text.isEmpty) return toast(context, 'Isi email/nomor HP dan kata sandi');
+    setState(() => busy = true);
+    try {
+      final user = await Api.I.login(email.text, pass.text, remember: remember);
+      try {
+        await SettingsSync.load(); // harga, info toko, pembayaran dari server
+      } catch (_) {}
+      if (!mounted) return;
+      final s = AppStore.I..applyUser(user);
+      goReplaceAll(context, WelcomeScreen(next: s.isAdmin ? const AdminShell() : const CustomerShell()));
+    } on ApiException catch (e) {
+      if (mounted) toast(context, e.message);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
   }
 
   @override
@@ -42,7 +53,7 @@ class _LoginScreenState extends State<LoginScreen> {
         [
           const AuthTitle('Masuk', subtitle: 'Selamat datang kembali'),
           Fld('Email atau nomor HP', 'sari@email.com', ctrl: email, keyboard: TextInputType.emailAddress),
-          const Fld('Kata sandi', '••••••••••', obscure: true),
+          Fld('Kata sandi', '••••••••••', ctrl: pass, obscure: true),
           Row(children: [
             SizedBox(
               width: 24,
@@ -67,7 +78,7 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           ]),
           const SizedBox(height: 20),
-          Btn('Masuk', _login, large: true),
+          Btn(busy ? 'Memproses...' : 'Masuk', busy ? null : _login, large: true),
         ],
         footer: Center(
           child: InkWell(
